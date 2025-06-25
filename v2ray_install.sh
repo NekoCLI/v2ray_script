@@ -26,7 +26,7 @@ SITES=(
 
 V2RAY_CONFIG_FILE="/etc/v2ray/config.json"
 V2RAY_SERVICE_FILE="/etc/systemd/system/v2ray.service"
-OS=`hostnamectl | grep -i system | cut -d: -f2`
+OS=$(hostnamectl | grep -i system | cut -d: -f2)
 
 # v4 v6 IP
 check_v4_v6(){
