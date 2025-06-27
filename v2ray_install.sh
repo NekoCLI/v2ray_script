@@ -1,10 +1,10 @@
 #!/bin/bash
 # v2ray安装脚本
 
-RED="\033[31m"      # Error message
-GREEN="\033[32m"    # Success message
-YELLOW="\033[33m"   # Warning message
-BLUE="\033[36m"     # Info message
+RED="\033[91m"      # Error message
+GREEN="\033[92m"    # Success message
+YELLOW="\033[93m"   # Warning message
+BLUE="\033[94m"     # Info message
 PLAIN='\033[0m'
 
 # 自定义输出
