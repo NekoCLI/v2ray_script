@@ -446,9 +446,10 @@ get_input(){
 
   # 输入密码
   echo ""
-  read -p " 请设置Trojan密码（不输则随机生成）:" PASSWORD
+  read -p " 请设置Trojan密码(不输则随机生成): " PASSWORD
+  # shellcheck disable=SC2002
   [[ -z $PASSWORD ]] && PASSWORD=$(cat /dev/urandom | tr -dc 'a-zA-Z0-9' | fold -w 16 | head -n 1)
-  colorEcho $BLUE " trojan密码：$PASSWORD"
+  colorEcho $BLUE " Trojan密码：$PASSWORD"
 
   # 流控模式
   if [[ $XTLS = "true" ]]; then
