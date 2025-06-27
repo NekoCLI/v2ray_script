@@ -426,7 +426,7 @@ get_input(){
     KEY_FILE="/etc/v2ray/${DOMAIN}.key"
   else
     # 解析域名
-    response=$(curl -sm8 -A "Mozilla/5.0" -w "\n%{http_code}" "http://ipget.net/?ip=${DOMAIN}" 2>&1)
+    response=$(curl -sm8 -A "Mozilla/5.0" -w "\n%{http_code}" "https://ipget.net/?ip=${DOMAIN}" 2>&1)
     http_code=$(echo $response | tail -n1)
     if [[ $http_code -ne 200 ]]; then
       colorEcho ${RED}  " 域名解析失败，请检查域名是否正确"
