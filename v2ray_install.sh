@@ -439,7 +439,7 @@ get_input(){
     else
         http_code=$(echo $response | awk '{print $3}')
         if [[ $http_code -ne 200 ]]; then
-            colorEcho ${RED}  " 域名解析失败，请检查域名是否正确"
+            colorEcho ${RED}  " 域名解析失败，请添加域名解析记录或等待DNS同步，稍后再试。"
             exit 1
         fi
     fi
