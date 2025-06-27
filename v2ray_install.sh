@@ -513,7 +513,7 @@ get_input(){
   colorEcho $BLUE "  是否允许搜索引擎爬取网站？[默认：不允许]"
   echo "    y)允许，会有更多ip请求网站，但会消耗一些流量，vps流量充足情况下推荐使用"
   echo "    n)不允许，爬虫不会访问网站，访问ip比较单一，但能节省vps流量"
-  read -p "  请选择：[y/n]" answer
+  read -p "  请选择：[y/n]：" answer
   if [[ -z $answer ]]; then
     ALLOW_SPIDER="n"
   elif [[ ${answer,,} = "y" ]]; then
@@ -525,7 +525,7 @@ get_input(){
 
   # 是否安装BBR
   echo ""
-  read -p " 是否安装BBR(默认安装)?[y/n]:" NEED_BBR
+  read -p " 是否安装BBR(默认安装)?[y/n]：" NEED_BBR
   [[ -z $NEED_BBR ]] && NEED_BBR=y
   [[ $NEED_BBR = "y" ]] && NEED_BBR=y
   colorEcho $BLUE " 安装BBR：$NEED_BBR"
@@ -557,7 +557,7 @@ install_v2ray(){
   fi
 
   #（v5.x）版本读取配置文件启动命令
-  v2ray_start_config="run -c"
+  v2ray_start_config="run -config"
   #（v4.x）版本读取配置文件启动命令
   #v2ray_start_config="-config"
   mkdir -p '/etc/v2ray' '/var/log/v2ray' && \
@@ -591,6 +591,7 @@ Restart=on-failure
 [Install]
 WantedBy=multi-user.target
 EOF
+  # 重新加载使新服务配置生效
   systemctl daemon-reload
   systemctl enable v2ray.service
 }
@@ -1127,6 +1128,7 @@ showConfig(){
     colorEcho $RED " V2ray未安装，请先安装！"
     return
   fi
+  echo ""
   echo -n -e " ${BLUE}V2ray运行状态：${PLAIN}"
   v2ray_status_result
   echo -e " ${BLUE}V2ray配置文件: ${PLAIN} ${RED}${V2RAY_CONFIG_FILE}${PLAIN}"
