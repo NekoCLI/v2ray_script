@@ -29,9 +29,6 @@ V2RAY_SERVICE_FILE="/etc/systemd/system/v2ray.service"
 OS=$(hostnamectl | grep -i system | cut -d: -f2)
 
 NGINX_CONF_PATH="/etc/nginx/conf.d/"
-
-TROJAN="false"
-TLS="false"
 XTLS="false"
 
 # v4 v6 IP
@@ -975,14 +972,12 @@ EOF
 # 配置V2ray
 config_v2ray(){
   mkdir -p /etc/v2ray
-  if [[ "$TROJAN" = "true" ]]; then
-      if [[ "$XTLS" = "true" ]]; then
-          trojanXTLSConfig
-      else
-          trojanConfig
-      fi
-        return 0
+  if [[ "$XTLS" = "true" ]]; then
+      trojanXTLSConfig
+  else
+      trojanConfig
   fi
+  return 0
 }
 
 # 安装
