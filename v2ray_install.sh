@@ -551,7 +551,7 @@ install_v2ray(){
   mkdir -p /tmp/v2ray
   DOWNLOAD_LINK="https://github.com/v2fly/v2ray-core/releases/download/${NEW_VER}/v2ray-linux-$(archAffix).zip"
   colorEcho $BLUE " 下载V2Ray: ${DOWNLOAD_LINK}"
-  curl -L -H "Cache-Control: no-cache" -o /tmp/v2ray/v2ray.zip ${DOWNLOAD_LINK}
+  curl -sSL -H "Cache-Control: no-cache" -o /tmp/v2ray/v2ray.zip ${DOWNLOAD_LINK}
   if [ $? != 0 ]; then
     colorEcho $RED " 下载V2ray文件失败，请检查服务器网络设置"
     exit 1
@@ -567,12 +567,6 @@ install_v2ray(){
   cp /tmp/v2ray/v2ray /usr/bin/v2ray/; cp /tmp/v2ray/geo* /usr/bin/v2ray/;
   chmod +x '/usr/bin/v2ray/v2ray' || {
       colorEcho $RED " v2ray可执行文件安装失败"
-      exit 1
-  }
-
-  cp /tmp/v2ray/v2ctl /usr/bin/v2ray/;
-  chmod +x '/usr/bin/v2ray/v2ctl' || {
-      colorEcho $RED " v2ctl可执行文件安装失败"
       exit 1
   }
 
