@@ -419,7 +419,7 @@ get_input(){
           break
       fi
   done
-  DOMAIN=${DOMAIN,,}
+  DOMAIN=${domain,,}
   colorEcho ${BLUE}  " 伪装域名(host)：${DOMAIN}"
 
   # 检测是否存在证书文件
