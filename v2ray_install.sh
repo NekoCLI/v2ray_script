@@ -764,7 +764,7 @@ get_cert(){
       ~/.acme.sh/acme.sh  --install-cert -d $DOMAIN --ecc \
                   --key-file       $KEY_FILE  \
                   --fullchain-file $CERT_FILE \
-                  --reloadcmd     "service nginx force-reload"
+                  --reloadcmd     "systemctl restart nginx"
       if [[ ! (-f $CERT_FILE && -f $KEY_FILE) ]]; then
           colorEcho $RED " 获取证书失败"
           exit 1
