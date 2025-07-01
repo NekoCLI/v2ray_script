@@ -46,20 +46,46 @@ get_pmt(){
 # 安装相关依赖
 install(){
 	get_pmt
-	# 安装依赖
+	echo "检查证书申请相关依赖..."
 	# openssl: 处理证书、私钥、CSR 等加密操作
-	# socat: 仅在使用 standalone 模式验证时需要
-	# cronie/cron: 用于设置定时任务自动续期证书
-	echo "安装证书申请相关依赖..."
-	$CMD_INSTALL socat openssl
-	if [[ $PMT = "yum" ]]; then
-		$CMD_INSTALL cronie
-		systemctl start crond
-		systemctl enable crond
+  # socat: 仅在使用 standalone 模式验证时需要
+  # cronie/cron: 用于设置定时任务自动续期证书
+
+	# 检查socat是否安装
+	if ! command -v socat &> /dev/null; then
+		  echo "socat 未安装，正在安装..."
+		  $CMD_INSTALL socat
 	else
-		$CMD_INSTALL cron
-		systemctl start cron
-		systemctl enable cron
+      echo "socat 已安装"
+	fi
+
+	# 检查openssl是否安装
+	if ! command -v openssl &> /dev/null; then
+	    echo "openssl 未安装，正在安装..."
+	    $CMD_INSTALL openssl
+	else
+      echo "openssl 已安装"
+	fi
+
+  # 检查cron服务
+	if [[ $PMT = "yum" ]]; then
+	    if ! rpm -q cronie &> /dev/null; then
+	        echo "cronie 未安装，正在安装..."
+	        $CMD_INSTALL cronie
+	        systemctl start crond
+	        systemctl enable crond
+	    else
+	        echo "cronie 已安装"
+	    fi
+	else
+		  if ! dpkg -l | grep -q '^ii.*cron\s'; then
+		      echo "cron 未安装，正在安装..."
+		      $CMD_INSTALL cron
+		      systemctl start cron
+		      systemctl enable cron
+		  else
+		      echo "cron 已安装"
+		  fi
 	fi
 }
 
