@@ -245,8 +245,8 @@ update(){
     exit 1
   else
     colorEcho $BLUE " 安装V2Ray ${NEW_VER} ，架构$(archAffix)"
-    install_v2ray
     stop
+    install_v2ray
     start
     colorEcho $GREEN " 最新版V2ray安装成功！"
   fi
