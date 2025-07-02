@@ -418,6 +418,9 @@ menu(){
         6)
           restart
           ;;
+        7)
+          log
+          ;;
         0)
           exit 0
           ;;
