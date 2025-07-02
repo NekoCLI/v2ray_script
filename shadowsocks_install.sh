@@ -258,6 +258,10 @@ uninstall(){
 
 # 查看信息
 info(){
+    if [[ ! -f $SS_CONFIG_FILE ]]; then
+        colorEcho $RED " 未安装"
+        exit 1
+    fi
     port=$(grep server_port $SS_CONFIG_FILE | cut -d: -f2 | tr -d \",' ')
     res=$(netstat -tupln | grep -v grep | grep'ssserver')
     [[ -z $res ]] && status="${RED}已停止${PLAIN}" || status="${GREEN}正在运行${PLAIN}"
