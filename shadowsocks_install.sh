@@ -230,6 +230,11 @@ StartLimitBurst=10
 [Install]
 WantedBy=multi-user.target
 EOF
+
+    # 防火墙处理
+    setFirewall
+    # 启动服务
+    colorEcho $BLUE " 启动shadowsocks-rust服务..."
     systemctl daemon-reload
     systemctl enable shadowsocks-rust
     systemctl restart shadowsocks-rust
@@ -260,15 +265,51 @@ uninstall(){
     fi
 }
 
+# ss状态检查
+ss_status(){
+  if [[ ! -f /usr/bin/shadowsocks ]]; then
+    return 0
+  fi
+  if [[  ! -f $SS_SERVICE_FILE ]]; then
+    return 0
+  fi
+  res=$(netstat -tupln | grep -v grep | grep 'ssserver')
+  if [[ $res = "" ]]; then
+    return 1
+  else
+    return 2
+  fi
+}
+
+# ss状态结果
+ss_status_result(){
+  res=$(ss_status)
+  case $res in
+    0)
+      colorEcho $RED " 未安装"
+      ;;
+    1)
+      colorEcho $RED " 未启动"
+      ;;
+    2)
+      colorEcho $GREEN " 已启动"
+      ;;
+    *)
+      colorEcho $RED " 未知错误"
+      ;;
+  esac
+}
+
 # 查看信息
 info(){
-    if [[ ! -f $SS_CONFIG_FILE ]]; then
+    res=$(ss_status)
+    if [[ $res -eq 0 ]]; then
         colorEcho $RED " 未安装"
         exit 1
     fi
+
+    status=$(ss_status_result)
     port=$(grep server_port $SS_CONFIG_FILE | cut -d: -f2 | tr -d \",' ')
-    res=$(netstat -tupln | grep -v grep | grep'ssserver')
-    [[ -z $res ]] && status="${RED}已停止${PLAIN}" || status="${GREEN}正在运行${PLAIN}"
     password=$(grep password $SS_CONFIG_FILE | cut -d: -f2 | tr -d \",' ')
     method=$(grep method $SS_CONFIG_FILE | cut -d: -f2 | tr -d \",' ')
 
@@ -283,15 +324,79 @@ info(){
     echo -e "  ${BLUE}加密方式(method)：${PLAIN} ${RED}${method}${PLAIN}"
 }
 
+# 启动
+start(){
+    res=$(ss_status)
+    if [[ $res -eq 0 ]]; then
+        colorEcho $RED " ss未安装，请先安装！"
+        return
+    fi
+    systemctl restart shadowsocks-rust
+    res=$(netstat -tupln | grep -v grep | grep 'ssserver')
+    if [[ $res = "" ]]; then
+          colorEcho $RED " 启动失败，请检查端口是否被占用！"
+    else
+          colorEcho $GREEN " 启动成功"
+    fi
+}
+
+# 停止
+stop(){
+    res=$(ss_status)
+    if [[ $res -eq 0 ]]; then
+        colorEcho $RED " ss未安装，请先安装！"
+        return
+    fi
+    systemctl stop shadowsocks-rust
+    colorEcho $GREEN " 停止成功"
+}
+
+# 重启
+restart(){
+    res=$(ss_status)
+    if [[ $res -eq 0 ]]; then
+        colorEcho $RED " ss未安装，请先安装！"
+        return
+    fi
+    stop
+    start
+}
+
+# 查看日志
+log(){
+    res=$(ss_status)
+    if [[ $res -eq 0 ]]; then
+        colorEcho $RED " ss未安装，请先安装！"
+        return
+    fi
+    # TODO 换一个日志查看方式
+    journalctl -xen -u shadowsocks --no-pager
+}
+
 # 菜单
 menu(){
     clear
-    colorEcho $BLUE " 请选择操作："
-    colorEcho $GREEN "  1)安装"
-    colorEcho $GREEN "  2)卸载"
-    colorEcho $GREEN "  3)查看信息"
-    colorEcho $RED "  0)退出"
-    read -p " 请选择[0-3]: " answer
+    colorEcho $BLUE "=================================================="
+    colorEcho $BLUE "             Shadowsocks一键安装脚本               "
+    colorEcho $BLUE "            脚本基于shadowsocks-rust              "
+    colorEcho $BLUE "=================================================="
+    colorEcho $GREEN "               1.安装                           "
+    colorEcho $GREEN "               2.卸载                           "
+    colorEcho $GREEN "               3.查看配置                       "
+    colorEcho $BLUE "=================================================="
+    colorEcho $GREEN "               4.启动                           "
+    colorEcho $GREEN "               5.停止                           "
+    colorEcho $GREEN "               6.重启                           "
+    colorEcho $BLUE "=================================================="
+    colorEcho $GREEN "               7.查看日志                         "
+    colorEcho $BLUE "=================================================="
+    colorEcho $GREEN "               0.退出                             "
+    colorEcho $BLUE "=================================================="
+    echo -n " 当前状态："
+    ss_status_result
+    echo ""
+
+    read -p " 请选择操作[0-3]: " answer
     case $answer in
         1)
           install
@@ -301,6 +406,15 @@ menu(){
           ;;
         3)
           info
+          ;;
+        4)
+          start
+          ;;
+        5)
+          stop
+          ;;
+        6)
+          restart
           ;;
         0)
           exit 0
