@@ -173,6 +173,7 @@ getData(){
 
 # 安装shadowsocks-rust
 install(){
+  getData
   rm -rf /tmp/shadowsocks-rust
   mkdir -p /tmp/shadowsocks-rust
   colorEcho $BLUE " 下载shadowsocks-rust： $SS_DOWNLOAD_LINK"
