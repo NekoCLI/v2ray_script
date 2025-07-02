@@ -284,6 +284,7 @@ ss_status(){
 # ss状态结果
 ss_status_result(){
   res=$(ss_status)
+  colorEcho $BLUE " 状态：$res"
   case $res in
     0)
       colorEcho $RED " 未安装"
