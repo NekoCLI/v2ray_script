@@ -267,7 +267,7 @@ uninstall(){
 
 # ss状态检查
 ss_status(){
-  if [[ ! -f /usr/bin/shadowsocks ]]; then
+  if [[ ! -f /usr/bin/shadowsocks/ssserver ]]; then
     echo 0
     return
   fi
