@@ -99,7 +99,7 @@ setFirewall(){
 
 # 获取用户输入
 getData(){
-    read -p " 请设置SS的密码(不输入则随机生成): " PASSWORD
+    read -p " 请设置密码(不输入则随机生成): " PASSWORD
     # shellcheck disable=SC2002
     [[ -z "$PASSWORD" ]] && PASSWORD=$(cat /dev/urandom | tr -dc 'a-zA-Z0-9' | fold -w 16 | head -n 1)
     echo ""
@@ -238,6 +238,9 @@ EOF
     if [[ $res = "" ]]; then
           colorEcho $RED " 启动失败，请检查端口是否被占用！"
           exit 1
+    else
+          colorEcho $GREEN " 启动成功"
+          info
     fi
 }
 
