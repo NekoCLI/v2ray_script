@@ -221,7 +221,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/ssserver -c /etc/shadowsocks/config.json
+ExecStart=/usr/bin/shadowsocks/ssserver -c /etc/shadowsocks/config.json
 Restart=always
 RestartSec=5s
 StartLimitInterval=100
