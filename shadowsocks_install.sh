@@ -14,6 +14,21 @@ colorEcho() {
     echo -e "${1}${@:2}${PLAIN}"
 }
 
+# v4 v6 IP
+check_v4_v6(){
+  v6=$(curl -s6m8 api64.ipify.org -k)
+  v4=$(curl -s4m8 api64.ipify.org -k)
+  if [[ $v4 = "" ]]; then
+    colorEcho $RED " 检查到您的VPS不支持IPv4,请更换VPS"
+    exit 1
+  fi
+  IP=$v4
+}
+
+colorEcho $YELLOW "正在检查VPS的IP配置环境, 请稍等..."
+# 检查是否为IPv4,不支持IPv6
+check_v4_v6
+
 # 检查系统架构
 archAffix(){
     case "$(uname -m)" in
@@ -49,7 +64,112 @@ SS_VERSION="v1.22.0"
 SS_DOWNLOAD_LINK="https://github.com/shadowsocks/shadowsocks-rust/releases/download/$SS_VERSION/shadowsocks-$SS_VERSION.$(archAffix)"
 
 SS_CONFIG_FILE="/etc/shadowsocks/config.json"
-SS_SERVICE_FILE="/etc/systemd/system/shadowsocks.service"
+SS_SERVICE_FILE="/etc/systemd/system/shadowsocks-rust.service"
+OS=$(hostnamectl | grep -i system | cut -d: -f2)
+
+# 系统检查
+check_system(){
+  colorEcho $BLUE " 当前系统：$OS"
+  if [[ $(id -u) -ne "0" ]]; then
+      colorEcho $RED "请以root身份执行该脚本"
+      exit 1
+  fi
+  # 系统服务管理器检测
+  if ! res=$(which systemctl 2>/dev/null); then
+      colorEcho $RED "系统版本过低，请升级到最新版本"
+      exit 1
+  fi
+}
+
+# 防火墙处理
+setFirewall(){
+    systemctl status firewalld > /dev/null 2>&1
+    if [[ $? -eq 0 ]]; then
+        firewall-cmd --permanent --add-port=${PORT}/tcp
+        firewall-cmd --permanent --add-port=${PORT}/udp
+        firewall-cmd --reload
+    else
+        nl=$(iptables -nL | nl | grep FORWARD | awk '{print $1}')
+        if [[ "$nl" != "3" ]]; then
+            iptables -I INPUT -p tcp --dport ${PORT} -j ACCEPT
+            iptables -I INPUT -p udp --dport ${PORT} -j ACCEPT
+        fi
+    fi
+}
+
+# 获取用户输入
+getData(){
+    read -p " 请设置SS的密码(不输入则随机生成): " PASSWORD
+    # shellcheck disable=SC2002
+    [[ -z "$PASSWORD" ]] && PASSWORD=$(cat /dev/urandom | tr -dc 'a-zA-Z0-9' | fold -w 16 | head -n 1)
+    echo ""
+    colorEcho $BLUE " 密码： $PASSWORD"
+    echo ""
+
+    while true
+    do
+        read -p " 请设置SS的端口号[1025-65535]: " PORT
+        [[ -z $PORT ]] && PORT="12345"
+        if [[ "${PORT:0:1}" = "0" ]]; then
+            echo -e " ${RED}端口不能以0开头${PLAIN}"
+            exit 1
+        fi
+        # shellcheck disable=SC2003
+        expr $PORT + 0 &>/dev/null
+        if [[ $? -eq 0 ]]; then
+            if [[ $PORT -ge 1025 ]] && [[ $PORT -le 65535 ]]; then
+                echo ""
+                colorEcho $BLUE " 端口号： $PORT"
+                echo ""
+                break
+            else
+                colorEcho $RED " 输入错误，端口号为1025-65535的数字"
+            fi
+        else
+            colorEcho $RED " 输入错误，端口号为1025-65535的数字"
+        fi
+    done
+
+    colorEcho $RED " 请选择加密方式: "
+    echo "  1)aes-256-gcm"
+    echo "  2)aes-192-gcm"
+    echo "  3)aes-128-gcm"
+    echo "  4)chacha20-ietf"
+    echo "  5)chacha20-ietf-poly1305"
+    echo "  6)xchacha20-ietf-poly1305"
+    read -p " 请选择(默认aes-256-gcm): " answer
+    if [[ -z $answer ]]; then
+        METHOD="aes-256-gcm"
+    else
+        case $answer in
+            1)
+                METHOD="aes-256-gcm"
+                ;;
+            2)
+                METHOD="aes-192-gcm"
+                ;;
+            3)
+                METHOD="aes-128-gcm"
+                ;;
+            4)
+                METHOD="chacha20-ietf"
+                ;;
+            5)
+                METHOD="chacha20-ietf-poly1305"
+                ;;
+            6)
+                METHOD="xchacha20-ietf-poly1305"
+                ;;
+            *)
+                colorEcho $RED " 无效的选择，使用默认的aes-256-gcm"
+                METHOD="aes-256-gcm"
+                ;;
+        esac
+    fi
+    echo ""
+    colorEcho $BLUE "加密方式： $METHOD"
+    echo ""
+}
 
 # 安装shadowsocks-rust
 install(){
@@ -61,8 +181,142 @@ install(){
     colorEcho $RED " 下载shadowsocks-rust失败，请检查服务器网络设置"
     exit 1
   fi
+
+  # 解压
+  colorEcho $BLUE " 解压shadowsocks-rust..."
+  mkdir -p '/usr/bin/shadowsocks' '/etc/shadowsocks' '/var/log/shadowsocks' && \
+  tar xf /tmp/shadowsocks-rust/shadowsocks.tar.xz -C /usr/bin/shadowsocks
+  chmod +x '/usr/bin/shadowsocks/ssserver' || {
+      colorEcho $RED " ssserver可执行文件安装失败，请检查权限设置"
+      exit 1
+  }
+
+  # 配置文件
+  cat > $SS_CONFIG_FILE <<-EOF
+{
+	"local_port": 1080,
+	"local_address": "127.0.0.1",
+	"servers": [
+		{
+			"server": "0.0.0.0",
+			"server_port": ${PORT},
+			"password": "${PASSWORD}",
+			"method": "${METHOD}",
+			"nameserver": "8.8.8.8",
+			"mode": "tcp_and_udp",
+			"timeout": 300,
+			"fast_open": false
+		}
+	]
+}
+EOF
+
+  # 配置服务文件
+  cat > $SS_SERVICE_FILE <<-EOF
+[Unit]
+Description=Shadowsocks-Rust Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ssserver -c /etc/shadowsocks/config.json
+Restart=always
+RestartSec=5s
+StartLimitInterval=100
+StartLimitBurst=10
+
+[Install]
+WantedBy=multi-user.target
+EOF
+    systemctl daemon-reload
+    systemctl enable shadowsocks-rust
+    systemctl restart shadowsocks-rust
+    sleep 2
+    res=$(netstat -tupln | grep -v grep | grep 'ssserver')
+    if [[ $res = "" ]]; then
+          colorEcho $RED " 启动失败，请检查端口是否被占用！"
+          exit 1
+    fi
 }
 
-install
+# 卸载
+uninstall(){
+    echo ""
+    read -p " 确定卸载吗？(y/n)" answer
+    [[ -z $answer ]] && answer="n"
 
+    if [[ $answer == "y" ]] || [[ $answer == "Y" ]]; then
+        systemctl stop shadowsocks-rust && systemctl disable shadowsocks-rust
+        rm -rf $SS_SERVICE_FILE
+        rm -rf /usr/bin/shadowsocks
+        rm -rf /etc/shadowsocks
+        rm -rf /var/log/shadowsocks
+        colorEcho $GREEN " 卸载成功"
+    fi
+}
 
+# 查看信息
+info(){
+    port=$(grep server_port $SS_CONFIG_FILE | cut -d: -f2 | tr -d \",' ')
+    res=$(netstat -tupln | grep -v grep | grep'ssserver')
+    [[ -z $res ]] && status="${RED}已停止${PLAIN}" || status="${GREEN}正在运行${PLAIN}"
+    password=$(grep password $SS_CONFIG_FILE | cut -d: -f2 | tr -d \",' ')
+    method=$(grep method $SS_CONFIG_FILE | cut -d: -f2 | tr -d \",' ')
+
+    echo ""
+    echo -e "  ${BLUE}运行状态${PLAIN}：${status}"
+    echo -e "  ${BLUE}配置文件：${PLAIN}${RED}$SS_CONFIG_FILE${PLAIN}"
+    echo ""
+    echo -e "  ${RED}配置信息：${PLAIN}"
+    echo -e "  ${BLUE}IP(address):${PLAIN}  ${RED}${IP}${PLAIN}"
+    echo -e "  ${BLUE}端口(port)：${PLAIN}${RED}${port}${PLAIN}"
+    echo -e "  ${BLUE}密码(password)：${PLAIN}${RED}${password}${PLAIN}"
+    echo -e "  ${BLUE}加密方式(method)：${PLAIN} ${RED}${method}${PLAIN}"
+}
+
+# 菜单
+menu(){
+    clear
+    colorEcho $BLUE " 请选择操作："
+    colorEcho $GREEN "  1)安装"
+    colorEcho $GREEN "  2)卸载"
+    colorEcho $GREEN "  3)查看信息"
+    colorEcho $RED "  0)退出"
+    read -p " 请选择[0-3]: " answer
+    case $answer in
+        1)
+          install
+          ;;
+        2)
+          uninstall
+          ;;
+        3)
+          info
+          ;;
+        0)
+          exit 0
+          ;;
+        *)
+          colorEcho $RED " 请输入正确的数字[0-3]"
+          exit 1
+          ;;
+    esac
+}
+
+# 主流程
+check_system
+action=$1
+[[ -z $1 ]] && action=menu
+case "$action" in
+    menu|install|uninstall|info)
+        $action
+        ;;
+    *)
+        colorEcho $RED " 参数错误！"
+        colorEcho $BLUE " 用法：$(basename $0) [menu|install|uninstall|info]"
+        colorEcho $BLUE " $0 install 安装"
+        colorEcho $BLUE " $0 uninstall 卸载"
+        colorEcho $BLUE " $0 info 查看信息"
+        ;;
+esac
