@@ -268,23 +268,24 @@ uninstall(){
 # ss状态检查
 ss_status(){
   if [[ ! -f /usr/bin/shadowsocks ]]; then
-    return 0
+    echo 0
+    return
   fi
   if [[  ! -f $SS_SERVICE_FILE ]]; then
-    return 0
+    echo 0
+    return
   fi
   res=$(netstat -tupln | grep -v grep | grep 'ssserver')
   if [[ $res = "" ]]; then
-    return 1
+    echo 1
   else
-    return 2
+    echo 2
   fi
 }
 
 # ss状态结果
 ss_status_result(){
   res=$(ss_status)
-  colorEcho $BLUE " 状态：$res"
   case $res in
     0)
       colorEcho $RED " 未安装"
@@ -397,7 +398,7 @@ menu(){
     ss_status_result
     echo ""
 
-    read -p " 请选择操作[0-3]: " answer
+    read -p " 请选择操作[0-7]: " answer
     case $answer in
         1)
           install
@@ -437,9 +438,6 @@ case "$action" in
         ;;
     *)
         colorEcho $RED " 参数错误！"
-        colorEcho $BLUE " 用法：$(basename $0) [menu|install|uninstall|info]"
-        colorEcho $BLUE " $0 install 安装"
-        colorEcho $BLUE " $0 uninstall 卸载"
-        colorEcho $BLUE " $0 info 查看信息"
+        colorEcho $BLUE " 用法：$(basename $0) [menu|install|uninstall|info|start|stop|restart|log]"
         ;;
 esac
