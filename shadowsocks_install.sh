@@ -323,11 +323,11 @@ info(){
     echo -e "  ${BLUE}运行状态${PLAIN}：${status}"
     echo -e "  ${BLUE}配置文件：${PLAIN}${RED}$SS_CONFIG_FILE${PLAIN}"
     echo ""
-    echo -e "  ${RED}配置信息：${PLAIN}"
-    echo -e "  ${BLUE}IP(address):${PLAIN}${RED}${IP}${PLAIN}"
-    echo -e "  ${BLUE}端口(port)：${PLAIN}${RED}${port}${PLAIN}"
-    echo -e "  ${BLUE}密码(password)：${PLAIN}${RED}${password}${PLAIN}"
-    echo -e "  ${BLUE}加密方式(method)：${PLAIN}${RED}${method}${PLAIN}"
+    echo -e "  ${RED}配置信息 ${PLAIN}"
+    echo -e "  ${BLUE}IP(address): ${PLAIN}${RED}${IP}${PLAIN}"
+    echo -e "  ${BLUE}端口(port): ${PLAIN}${RED}${port}${PLAIN}"
+    echo -e "  ${BLUE}密码(password): ${PLAIN}${RED}${password}${PLAIN}"
+    echo -e "  ${BLUE}加密方式(method): ${PLAIN}${RED}${method}${PLAIN}"
 }
 
 # 启动
