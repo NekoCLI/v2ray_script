@@ -184,7 +184,7 @@ install(){
   fi
 
   # 解压
-  colorEcho $BLUE " 解压shadowsocks-rust..."
+  colorEcho $BLUE " 安装shadowsocks-rust"
   mkdir -p '/usr/bin/shadowsocks' '/etc/shadowsocks' && \
   tar xf /tmp/shadowsocks-rust/shadowsocks.tar.xz -C /usr/bin/shadowsocks
   chmod +x '/usr/bin/shadowsocks/ssserver' || {
@@ -193,7 +193,7 @@ install(){
   }
 
   # 配置文件
-  colorEcho $BLUE " 配置${SS_CONFIG_FILE}文件..."
+  colorEcho $BLUE " 配置${SS_CONFIG_FILE}"
   cat > $SS_CONFIG_FILE <<EOF
 {
 	"local_port": 1080,
@@ -214,7 +214,7 @@ install(){
 EOF
 
   # 配置服务文件
-  colorEcho $BLUE " 配置${SS_SERVICE_FILE}文件..."
+  colorEcho $BLUE " 配置${SS_SERVICE_FILE}"
   cat > $SS_SERVICE_FILE <<-EOF
 [Unit]
 Description=Shadowsocks-Rust Server
