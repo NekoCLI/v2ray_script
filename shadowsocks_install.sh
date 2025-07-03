@@ -193,7 +193,7 @@ install(){
   }
 
   # 配置文件
-  cat > $SS_CONFIG_FILE <<-EOF
+  cat > $SS_CONFIG_FILE <<EOF
 {
 	"local_port": 1080,
 	"local_address": "127.0.0.1",
@@ -222,6 +222,9 @@ Wants=network-online.target
 [Service]
 Type=simple
 ExecStart=/usr/bin/shadowsocks/ssserver -c /etc/shadowsocks/config.json
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=ssserver
 Restart=always
 RestartSec=5s
 StartLimitInterval=100
@@ -371,8 +374,12 @@ log(){
         colorEcho $RED " ss未安装，请先安装！"
         return
     fi
-    # TODO 换一个日志查看方式
-    journalctl -xen -u shadowsocks --no-pager
+    # -x: 显示日志条目的额外解释信息
+    # -e: 跳转到日志的末尾
+    # -n: 显示最新的日志条目（默认显示10条）
+    # -u: 指定 unit 名称（即服务名称）
+    # --no-pager: 不启用分页显示
+    journalctl -xen 100 -u shadowsocks-rust.server --no-pager
 }
 
 # 菜单
