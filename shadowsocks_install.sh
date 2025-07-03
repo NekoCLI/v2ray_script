@@ -237,7 +237,7 @@ EOF
     # 防火墙处理
     setFirewall
     # 启动服务
-    colorEcho $BLUE " 启动shadowsocks-rust服务..."
+    colorEcho $BLUE " 启动Shadowsocks服务..."
     systemctl daemon-reload
     systemctl enable shadowsocks-rust
     systemctl restart shadowsocks-rust
@@ -333,7 +333,7 @@ info(){
 start(){
     res=$(ss_status)
     if [[ $res -eq 0 ]]; then
-        colorEcho $RED " ss未安装，请先安装！"
+        colorEcho $RED " Shadowsocks未安装，请先安装！"
         return
     fi
     systemctl restart shadowsocks-rust
@@ -349,7 +349,7 @@ start(){
 stop(){
     res=$(ss_status)
     if [[ $res -eq 0 ]]; then
-        colorEcho $RED " ss未安装，请先安装！"
+        colorEcho $RED " Shadowsocks未安装，请先安装！"
         return
     fi
     systemctl stop shadowsocks-rust
@@ -360,7 +360,7 @@ stop(){
 restart(){
     res=$(ss_status)
     if [[ $res -eq 0 ]]; then
-        colorEcho $RED " ss未安装，请先安装！"
+        colorEcho $RED " Shadowsocks未安装，请先安装！"
         return
     fi
     stop
@@ -371,7 +371,7 @@ restart(){
 log(){
     res=$(ss_status)
     if [[ $res -eq 0 ]]; then
-        colorEcho $RED " ss未安装，请先安装！"
+        colorEcho $RED " Shadowsocks未安装，请先安装！"
         return
     fi
     # -x: 显示日志条目的额外解释信息
