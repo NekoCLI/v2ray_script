@@ -255,7 +255,7 @@ EOF
 # 卸载
 uninstall(){
     echo ""
-    read -p " 确定卸载吗？(y/n)" answer
+    read -p " 确定卸载吗？(y/n) " answer
     [[ -z $answer ]] && answer="n"
 
     if [[ $answer == "y" ]] || [[ $answer == "Y" ]]; then
@@ -379,7 +379,7 @@ log(){
     # -n: 显示最新的日志条目（默认显示10条）
     # -u: 指定 unit 名称（即服务名称）
     # --no-pager: 不启用分页显示
-    journalctl -xen 100 -u shadowsocks-rust.server --no-pager
+    journalctl -xen 100 -u shadowsocks-rust --no-pager
 }
 
 # 菜单
