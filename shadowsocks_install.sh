@@ -444,7 +444,7 @@ check_system
 action=$1
 [[ -z $1 ]] && action=menu
 case "$action" in
-    menu|install|uninstall|info)
+    menu|install|uninstall|info|start|stop|restart|log)
         $action
         ;;
     *)
