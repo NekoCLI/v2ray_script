@@ -185,7 +185,7 @@ install(){
 
   # 解压
   colorEcho $BLUE " 解压shadowsocks-rust..."
-  mkdir -p '/usr/bin/shadowsocks' '/etc/shadowsocks' '/var/log/shadowsocks' && \
+  mkdir -p '/usr/bin/shadowsocks' '/etc/shadowsocks' && \
   tar xf /tmp/shadowsocks-rust/shadowsocks.tar.xz -C /usr/bin/shadowsocks
   chmod +x '/usr/bin/shadowsocks/ssserver' || {
       colorEcho $RED " ssserver可执行文件安装失败，请检查权限设置"
@@ -255,7 +255,7 @@ EOF
 # 卸载
 uninstall(){
     echo ""
-    read -p " 确定卸载吗？(y/n) " answer
+    read -p " 确定卸载吗？ (y/n) " answer
     [[ -z $answer ]] && answer="n"
 
     if [[ $answer == "y" ]] || [[ $answer == "Y" ]]; then
@@ -263,7 +263,6 @@ uninstall(){
         rm -rf $SS_SERVICE_FILE
         rm -rf /usr/bin/shadowsocks
         rm -rf /etc/shadowsocks
-        rm -rf /var/log/shadowsocks
         colorEcho $GREEN " 卸载成功"
     fi
 }
