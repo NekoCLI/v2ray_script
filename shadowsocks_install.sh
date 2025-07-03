@@ -387,8 +387,8 @@ log(){
 menu(){
     clear
     colorEcho $BLUE "=================================================="
-    colorEcho $BLUE "             Shadowsocks一键安装脚本               "
-    colorEcho $BLUE "            脚本基于shadowsocks-rust              "
+    colorEcho $BLUE "             Shadowsocks一键安装                  "
+    colorEcho $BLUE "           脚本基于shadowsocks-rust               "
     colorEcho $BLUE "=================================================="
     colorEcho $GREEN "               1.安装                           "
     colorEcho $GREEN "               2.卸载                           "
