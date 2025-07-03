@@ -379,7 +379,7 @@ log(){
     # -n: 显示最新的日志条目（默认显示10条）
     # -u: 指定 unit 名称（即服务名称）
     # --no-pager: 不启用分页显示
-    journalctl -xen 100 -u shadowsocks-rust --no-pager
+    journalctl -xen -u shadowsocks-rust --no-pager
 }
 
 # 菜单
