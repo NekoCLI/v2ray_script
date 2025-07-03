@@ -193,6 +193,7 @@ install(){
   }
 
   # 配置文件
+  colorEcho $BLUE " 配置${SS_CONFIG_FILE}文件..."
   cat > $SS_CONFIG_FILE <<EOF
 {
 	"local_port": 1080,
@@ -213,6 +214,7 @@ install(){
 EOF
 
   # 配置服务文件
+  colorEcho $BLUE " 配置${SS_SERVICE_FILE}文件..."
   cat > $SS_SERVICE_FILE <<-EOF
 [Unit]
 Description=Shadowsocks-Rust Server
@@ -322,10 +324,10 @@ info(){
     echo -e "  ${BLUE}配置文件：${PLAIN}${RED}$SS_CONFIG_FILE${PLAIN}"
     echo ""
     echo -e "  ${RED}配置信息：${PLAIN}"
-    echo -e "  ${BLUE}IP(address):${PLAIN}  ${RED}${IP}${PLAIN}"
+    echo -e "  ${BLUE}IP(address):${PLAIN}${RED}${IP}${PLAIN}"
     echo -e "  ${BLUE}端口(port)：${PLAIN}${RED}${port}${PLAIN}"
     echo -e "  ${BLUE}密码(password)：${PLAIN}${RED}${password}${PLAIN}"
-    echo -e "  ${BLUE}加密方式(method)：${PLAIN} ${RED}${method}${PLAIN}"
+    echo -e "  ${BLUE}加密方式(method)：${PLAIN}${RED}${method}${PLAIN}"
 }
 
 # 启动
@@ -390,12 +392,12 @@ menu(){
     colorEcho $BLUE "=================================================="
     colorEcho $GREEN "               1.安装                           "
     colorEcho $GREEN "               2.卸载                           "
-    colorEcho $GREEN "               3.查看配置                       "
     colorEcho $BLUE "=================================================="
-    colorEcho $GREEN "               4.启动                           "
-    colorEcho $GREEN "               5.停止                           "
-    colorEcho $GREEN "               6.重启                           "
+    colorEcho $GREEN "               3.启动                           "
+    colorEcho $GREEN "               4.停止                           "
+    colorEcho $GREEN "               5.重启                           "
     colorEcho $BLUE "=================================================="
+    colorEcho $GREEN "               6.查看配置                         "
     colorEcho $GREEN "               7.查看日志                         "
     colorEcho $BLUE "=================================================="
     colorEcho $GREEN "               0.退出                             "
@@ -413,16 +415,16 @@ menu(){
           uninstall
           ;;
         3)
-          info
-          ;;
-        4)
           start
           ;;
-        5)
+        4)
           stop
           ;;
-        6)
+        5)
           restart
+          ;;
+        6)
+          info
           ;;
         7)
           log
