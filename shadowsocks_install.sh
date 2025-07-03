@@ -196,8 +196,6 @@ install(){
   colorEcho $BLUE " 配置${SS_CONFIG_FILE}"
   cat > $SS_CONFIG_FILE <<EOF
 {
-	"local_port": 1080,
-	"local_address": "127.0.0.1",
 	"servers": [
 		{
 			"server": "0.0.0.0",
