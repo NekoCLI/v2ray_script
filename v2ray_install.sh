@@ -313,9 +313,6 @@ normalizeVersion(){
 # 获取V2ray版本
 # 0: 已是最新版本. 1: 有新版本可用. 2: V2Ray未安装. 3: 检查版本失败.
 get_version(){
-  if [[ ! -f /usr/bin/v2ray/v2ray ]]; then
-      return 2
-  fi
   # 判断是否已安装V2ray
   if /usr/bin/v2ray/v2ray -version >/dev/null 2>&1; then
     # 旧版本获取方式（v4.x）
@@ -324,7 +321,7 @@ get_version(){
     # 新版本获取方式（v5.x）
     VER="$(/usr/bin/v2ray/v2ray version | awk 'NR==1 {print $2}')"
   fi
-  RETVAL=$? # 保存命令执行状态码
+  RETVAL=$?
 
   # 标准化当前版本格式（添加v前缀）
   CUR_VER=$(normalizeVersion "$(echo "$VER" | head -n 1 | cut -d " " -f2)")
@@ -1231,7 +1228,7 @@ check_update(){
 # 菜单
 menu(){
 	clear
-	get_version
+	[[ -f /usr/bin/v2ray/v2ray ]] && CUR_VER=$(/usr/bin/v2ray/v2ray version | awk 'NR==1 {print $2}')
 	colorEcho $BLUE "=================================================="
 	colorEcho $BLUE "               v2ray一键安装脚本                   "
 	colorEcho $BLUE "        默认支持BBR加速 | 版本：${CUR_VER}          "
