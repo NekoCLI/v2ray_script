@@ -314,12 +314,14 @@ normalizeVersion(){
 # 0: 已是最新版本. 1: 有新版本可用. 2: V2Ray未安装. 3: 检查版本失败.
 get_version(){
   # 判断是否已安装V2ray
-  if /usr/bin/v2ray/v2ray -version >/dev/null 2>&1; then
-    # 旧版本获取方式（v4.x）
-    VER=$(/usr/bin/v2ray/v2ray -version | awk 'NR==1 {print $2}')
-  else
-    # 新版本获取方式（v5.x）
-    VER="$(/usr/bin/v2ray/v2ray version | awk 'NR==1 {print $2}')"
+  if [[ -f /usr/bin/v2ray/v2ray ]]; then
+      if /usr/bin/v2ray/v2ray -version >/dev/null 2>&1; then
+          # 旧版本获取方式（v4.x）
+          VER=$(/usr/bin/v2ray/v2ray -version | awk 'NR==1 {print $2}')
+      else
+          # 新版本获取方式（v5.x）
+          VER="$(/usr/bin/v2ray/v2ray version | awk 'NR==1 {print $2}')"
+      fi
   fi
   RETVAL=$?
 
