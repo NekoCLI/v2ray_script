@@ -1187,7 +1187,6 @@ showLog(){
 # 检查更新
 check_update(){
     get_version
-    colorEcho $BLUE " 当前版本：${CUR_VER}"
     RETVAL=$?
     if [[ $RETVAL == 1 ]]; then
       colorEcho $BLUE " 有新版本可用：${NEW_VER}"
@@ -1197,24 +1196,21 @@ check_update(){
 # 菜单
 menu(){
 	clear
+	get_version
 	colorEcho $BLUE "=================================================="
 	colorEcho $BLUE "               v2ray一键安装脚本                   "
-	colorEcho $BLUE "                默认支持BBR加速                    "
-	colorEcho $BLUE "=================================================="
-	colorEcho $GREEN "               1.安装Trojan                       "
-	colorEcho $GREEN "               2.安装Trojan+XTLS                  "
-	colorEcho $BLUE "=================================================="
-	colorEcho $GREEN "               3.更新V2ray                       "
-  colorEcho $GREEN "               4.卸载V2ray                       "
-	colorEcho $BLUE "=================================================="
-	colorEcho $GREEN "               5.启动V2ray                       "
-	colorEcho $GREEN "               6.重启V2ray                       "
-	colorEcho $GREEN "               7.停止V2ray                       "
-	colorEcho $BLUE "=================================================="
-	colorEcho $GREEN "               8.查看V2ray配置                    "
-  colorEcho $GREEN "               9.查看V2ray日志                    "
-  colorEcho $BLUE "=================================================="
-  colorEcho $GREEN "               0.退出                             "
+	colorEcho $BLUE "        默认支持BBR加速 | 版本：${CUR_VER}          "
+	colorEcho $BLUE "--------------------------------------------------"
+	colorEcho $GREEN "    1. 安装Trojan         2. 安装Trojan+XTLS     "
+	colorEcho $BLUE "--------------------------------------------------"
+	colorEcho $GREEN "    3. 更新V2ray          4. 卸载V2ray           "
+	colorEcho $BLUE "--------------------------------------------------"
+	colorEcho $GREEN "    5. 启动V2ray          6. 重启V2ray           "
+  colorEcho $GREEN "    7. 停止V2ray                                 "
+	colorEcho $BLUE "--------------------------------------------------"
+	colorEcho $GREEN "    8. 查看配置           9. 查看日志             "
+  colorEcho $BLUE "--------------------------------------------------"
+  colorEcho $GREEN "    0. 退出                                      "
   colorEcho $BLUE "=================================================="
   check_update
   echo -n " 当前状态："
