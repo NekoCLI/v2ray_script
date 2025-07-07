@@ -1159,6 +1159,16 @@ showLog(){
   journalctl -xen -u v2ray --no-pager
 }
 
+# 检查更新
+check_update(){
+    get_version
+    colorEcho $BLUE " 当前版本：${CUR_VER}"
+    RETVAL=$?
+    if [[ $RETVAL == 1 ]]; then
+      colorEcho $BLUE " 有新版本可用：${NEW_VER}"
+    fi
+}
+
 # 菜单
 menu(){
 	clear
@@ -1181,6 +1191,7 @@ menu(){
   colorEcho $BLUE "=================================================="
   colorEcho $GREEN "               0.退出                             "
   colorEcho $BLUE "=================================================="
+  check_update
   echo -n " 当前状态："
   v2ray_status_result
   echo
