@@ -879,6 +879,10 @@ set_selinux(){
 trojanXTLSConfig(){
     cat > $V2RAY_CONFIG_FILE <<-EOF
 {
+  "log": {
+    "access": "/var/log/v2ray/access.log",
+    "error": "/var/log/v2ray/error.log"
+  },
   "inbounds": [{
     "port": $PORT,
     "protocol": "trojan",
@@ -931,6 +935,10 @@ EOF
 trojanConfig(){
     cat > $V2RAY_CONFIG_FILE <<-EOF
 {
+  "log": {
+    "access": "/var/log/v2ray/access.log",
+    "error": "/var/log/v2ray/error.log"
+  },
   "inbounds": [{
     "port": $PORT,
     "protocol": "trojan",
