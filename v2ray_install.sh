@@ -989,18 +989,43 @@ config_v2ray(){
   return 0
 }
 
+# 安装软件
+install_pkg(){
+	  for pkg in "$@"; do
+	      if [[ $PMT = "yum" ]]; then
+	          # 精确匹配包名
+	          if ! yum list installed "$pkg" &>/dev/null; then
+                if ! $CMD_INSTALL "$pkg"; then
+                    colorEcho $RED " 安装 $pkg 失败！"
+                    exit 1
+                fi
+	          fi
+	      elif [[ $PMT = "apt" ]]; then
+	          # 使用dpkg-query精确查询
+            if ! dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "ok installed"; then
+            	  if ! $CMD_INSTALL "$pkg"; then
+                    colorEcho $RED " 安装 $pkg 失败！"
+                    exit 1
+                fi
+            fi
+        else
+            colorEcho $RED " 不支持的包管理器"
+            exit 1
+	      fi
+	  done
+}
+
 # 安装
 install(){
   get_input
   # 清除包管理器缓存
   $PMT clean all
   # 更新软件源
-  [[ $PMT = "apt" ]] && $PMT update
+  $PMT update
   # 安装必要软件
-  $CMD_INSTALL wget vim unzip tar gcc openssl
-  $CMD_INSTALL net-tools
+  install_pkg wget vim unzip tar gcc openssl net-tools
   if [[ $PMT = "apt" ]]; then
-    $CMD_INSTALL libssl-dev g++
+    install_pkg libssl-dev g++
   fi
   res=$(which unzip 2>/dev/null)
   if [[ $? -ne 0 ]]; then
