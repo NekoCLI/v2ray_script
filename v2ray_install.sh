@@ -786,7 +786,7 @@ config_nginx(){
   if [[ "$ALLOW_SPIDER" = "n" ]]; then
     echo 'User-Agent: *' > /usr/share/nginx/html/robots.txt
     echo 'Disallow: /' >> /usr/share/nginx/html/robots.txt
-    ROBOT_CONFIG="    location = /robots.txt {}"
+    ROBOT_CONFIG="location = /robots.txt {}"
   else
     ROBOT_CONFIG=""
   fi
@@ -844,10 +844,10 @@ EOF
   if [[ $PROXY_URL = "" ]]; then
       action=""
   else
-      action="proxy_ssl_server_name on;
-              proxy_pass $PROXY_URL;
-              proxy_set_header Accept-Encoding '';
-              sub_filter \"$REMOTE_HOST\" \"$DOMAIN\";
+      action="proxy_ssl_server_name on; \
+              proxy_pass $PROXY_URL; \
+              proxy_set_header Accept-Encoding ''; \
+              sub_filter \"$REMOTE_HOST\" \"$DOMAIN\"; \
               sub_filter_once off;"
   fi
 
@@ -861,9 +861,9 @@ server {
     server_name ${DOMAIN};
     root /usr/share/nginx/html;
     location / {
-        $action
+        ${action}
     }
-    $ROBOT_CONFIG
+    ${ROBOT_CONFIG}
 }
 EOF
 
