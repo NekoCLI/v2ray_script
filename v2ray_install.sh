@@ -1230,7 +1230,7 @@ check_update(){
 # 菜单
 menu(){
 	clear
-	[[ -f /usr/bin/v2ray/v2ray ]] && CUR_VER=$(/usr/bin/v2ray/v2ray version | awk 'NR==1 {print $2}')
+	get_version
 	colorEcho $BLUE "=================================================="
 	colorEcho $BLUE "               v2ray一键安装脚本                   "
 	colorEcho $BLUE "        默认支持BBR加速 | 版本：${CUR_VER}          "
