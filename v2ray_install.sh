@@ -819,8 +819,24 @@ http {
     log_format  main  '\$remote_addr - \$remote_user [\$time_local] "\$request" '
                       '\$status \$body_bytes_sent "\$http_referer" '
                       '"\$http_user_agent" "\$http_x_forwarded_for"';
+    log_format json escape=json
+    '{'
+        '"time_local": "$time_iso8601",'
+        '"remote_addr": "$remote_addr",'
+        '"request": "$request",'
+        '"status": "$status",'
+        '"body_bytes_sent": "$body_bytes_sent",'
+        '"request_time": "$request_time",'
+        '"http_referer": "$http_referer",'
+        '"http_user_agent": "$http_user_agent",'
+        '"http_x_forwarded_for": "$http_x_forwarded_for",'
+        '"host": "$host",'
+        '"upstream_addr": "$upstream_addr",'
+        '"upstream_status": "$upstream_status",'
+        '"upstream_response_time": "$upstream_response_time"'
+    '}';
 
-    access_log  /var/log/nginx/access.log  main;
+    access_log  /var/log/nginx/access.log  json;
     server_tokens off;
 
     sendfile            on;
@@ -858,6 +874,10 @@ server {
     listen 80;
     listen [::]:80;
     listen 81 http2;
+
+    access_log  /var/log/nginx/v2ray-access.log json;
+    error_log /var/log/nginx/v2ray-error.log;
+
     server_name ${DOMAIN};
     root /usr/share/nginx/html;
     location / {
