@@ -288,6 +288,8 @@ uninstall(){
         rm -rf $NGINX_CONF_PATH${domain}.conf
     fi
     [[ -f ~/.acme.sh/acme.sh ]] && ~/.acme.sh/acme.sh --uninstall
+    # 移除日志切割配置
+    [[ -f /etc/logrotate.d/v2ray ]] && rm -f /etc/logrotate.d/v2ray
     colorEcho $GREEN " V2ray卸载成功"
   fi
 }
@@ -1031,7 +1033,7 @@ install(){
   # 更新软件源
   $PMT update
   # 安装必要软件
-  install_pkg wget vim unzip tar gcc openssl net-tools
+  install_pkg wget vim unzip tar gcc openssl logrotate net-tools
   if [[ $PMT = "apt" ]]; then
     install_pkg libssl-dev g++
   fi
@@ -1074,9 +1076,31 @@ install(){
   start
   # 打印配置
   showConfig
+  # 日志切割
+  set_logrotate
 
   # 重启系统
   bbr_reboot
+}
+
+# 日志切割配置(保留七天日志)
+set_logrotate(){
+  cat > /etc/logrotate.d/v2ray <<EOF
+/var/log/v2ray/*.log
+{
+    nocompress
+    daily
+    rotate 7
+    copytruncate
+    create
+    ifempty
+    dateext
+    missingok
+    notifempty
+    noolddir
+}
+EOF
+  chmod 644 /etc/logrotate.d/v2ray
 }
 
 # 配置文件信息
