@@ -85,7 +85,7 @@ check_system(){
     PMT="apt"
     CMD_INSTALL="apt install -y "
     CMD_REMOVE="apt remove -y "
-    CMD_UPGRADE="apt update; apt upgrade -y; apt autoremove -y"
+    CMD_UPGRADE="apt update -y && apt upgrade -y && apt autoremove -y"
   else
     # 设置YUM相关命令
     PMT="yum"
@@ -1053,7 +1053,7 @@ install(){
   # 清除包管理器缓存
   $PMT clean all
   # 更新软件源
-  $PMT update
+  $CMD_UPGRADE
   # 安装必要软件
   install_pkg wget vim unzip tar gcc openssl logrotate net-tools
   if [[ $PMT = "apt" ]]; then
