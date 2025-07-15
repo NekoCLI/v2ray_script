@@ -857,6 +857,8 @@ http {
 EOF
 
   mkdir -p $NGINX_CONF_PATH
+  CERT_FILE="/etc/v2ray/${DOMAIN}.pem"
+  KEY_FILE="/etc/v2ray/${DOMAIN}.key"
   # Trojan
   cat > $NGINX_CONF_PATH${DOMAIN}.conf <<EOF
 server {
@@ -882,7 +884,7 @@ server {
         proxy_ssl_server_name on;
         proxy_pass ${PROXY_URL};
         proxy_set_header Accept-Encoding '';
-        sub_filter \"${REMOTE_HOST}\" \"${DOMAIN}\";
+        sub_filter "${REMOTE_HOST}" "${DOMAIN}";
         sub_filter_once off;
     }
     ${ROBOT_CONFIG}
