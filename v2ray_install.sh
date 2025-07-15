@@ -1076,12 +1076,12 @@ install(){
 
   # 安装Nginx
   install_nginx
+  # 配置Nginx
+  config_nginx
   # 防火墙放行端口
   set_firewall
   # 获取证书
   get_cert
-  # 配置Nginx
-  config_nginx
 
   colorEcho $BLUE " 安装V2ray..."
   get_version
