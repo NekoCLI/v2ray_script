@@ -723,7 +723,7 @@ get_cert(){
   mkdir -p /etc/v2ray
   # 检查是否已有证书
   if [[ -z ${CERT_FILE+x} ]]; then
-      stopNginx
+      systemctl stop nginx
       res=$(netstat -ntlp| grep -E ':80 |:443 ')
       if [[  $res != "" ]]; then
         colorEcho ${RED}  " 其他进程占用了80或443端口，请先关闭再运行脚本"
