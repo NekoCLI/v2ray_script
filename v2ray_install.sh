@@ -768,7 +768,7 @@ get_cert(){
       ~/.acme.sh/acme.sh  --install-cert -d $DOMAIN --ecc \
                   --key-file       $KEY_FILE  \
                   --fullchain-file $CERT_FILE \
-                  --reloadcmd     "chmod 644 ${KEY_FILE} ${CERT_FILE} && nginx -t && systemctl restart nginx"
+                  --reloadcmd     "systemctl restart nginx"
       if [[ ! (-f $CERT_FILE && -f $KEY_FILE) ]]; then
           colorEcho $RED " 获取证书失败"
           exit 1
@@ -857,8 +857,6 @@ http {
 EOF
 
   mkdir -p $NGINX_CONF_PATH
-  CERT_FILE="/etc/v2ray/${DOMAIN}.pem"
-  KEY_FILE="/etc/v2ray/${DOMAIN}.key"
   # Trojan
   cat > $NGINX_CONF_PATH${DOMAIN}.conf <<EOF
 server {
@@ -1071,12 +1069,12 @@ install(){
 
   # 安装Nginx
   install_nginx
-  # 配置Nginx
-  config_nginx
   # 防火墙放行端口
   set_firewall
   # 获取证书
   get_cert
+  # 配置Nginx
+  config_nginx
 
   colorEcho $BLUE " 安装V2ray..."
   get_version
