@@ -768,7 +768,7 @@ get_cert(){
       ~/.acme.sh/acme.sh  --install-cert -d $DOMAIN --ecc \
                   --key-file       $KEY_FILE  \
                   --fullchain-file $CERT_FILE \
-                  --reloadcmd     "systemctl restart nginx"
+                  --reloadcmd     "chmod 644 ${KEY_FILE} ${CERT_FILE} && nginx -t && systemctl restart nginx"
       if [[ ! (-f $CERT_FILE && -f $KEY_FILE) ]]; then
           colorEcho $RED " 获取证书失败"
           exit 1
@@ -871,15 +871,24 @@ EOF
   # Trojan
   cat > $NGINX_CONF_PATH${DOMAIN}.conf <<EOF
 server {
-    listen 80;
-    listen [::]:80;
-    listen 81 http2;
+  listen 80;
+	listen [::]:80;
+  server_name ${DOMAIN};
+  return 301 https://$host$request_uri;
+}
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
 
     access_log  /var/log/nginx/v2ray-access.log json;
     error_log /var/log/nginx/v2ray-error.log;
 
+    ssl_certificate ${CERT_FILE};
+    ssl_certificate_key ${KEY_FILE};
+
     server_name ${DOMAIN};
     root /usr/share/nginx/html;
+
     location / {
         ${action}
     }
