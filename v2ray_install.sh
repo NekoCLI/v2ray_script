@@ -863,7 +863,7 @@ server {
   listen 80;
 	listen [::]:80;
   server_name ${DOMAIN};
-  return 301 https://$host$request_uri;
+  return 301 https://\$host\$request_uri;
 }
 server {
     listen 443 ssl http2;
@@ -881,6 +881,7 @@ server {
     location / {
         proxy_ssl_server_name on;
         proxy_pass ${PROXY_URL};
+        proxy_set_header Host ${REMOTE_HOST};
         proxy_set_header Accept-Encoding '';
         sub_filter "${REMOTE_HOST}" "${DOMAIN}";
         sub_filter_once off;
