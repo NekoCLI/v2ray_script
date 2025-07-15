@@ -856,17 +856,6 @@ http {
 }
 EOF
 
-  # 反代网站配置
-  if [[ $PROXY_URL = "" ]]; then
-      action=""
-  else
-      action="proxy_ssl_server_name on; \
-              proxy_pass $PROXY_URL; \
-              proxy_set_header Accept-Encoding ''; \
-              sub_filter \"$REMOTE_HOST\" \"$DOMAIN\"; \
-              sub_filter_once off;"
-  fi
-
   mkdir -p $NGINX_CONF_PATH
   # Trojan
   cat > $NGINX_CONF_PATH${DOMAIN}.conf <<EOF
@@ -890,7 +879,11 @@ server {
     root /usr/share/nginx/html;
 
     location / {
-        ${action}
+        proxy_ssl_server_name on;
+        proxy_pass ${PROXY_URL};
+        proxy_set_header Accept-Encoding '';
+        sub_filter \"${REMOTE_HOST}\" \"${DOMAIN}\";
+        sub_filter_once off;
     }
     ${ROBOT_CONFIG}
 }
