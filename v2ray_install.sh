@@ -1049,7 +1049,7 @@ install(){
   # 更新软件源
   $CMD_UPGRADE
   # 安装必要软件
-  install_pkg jq wget vim unzip tar gcc openssl logrotate net-tools
+  install_pkg wget vim unzip tar gcc openssl logrotate net-tools
   if [[ $PMT = "apt" ]]; then
     install_pkg libssl-dev g++
   fi
