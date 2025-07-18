@@ -1004,6 +1004,54 @@ trojanConfig(){
 EOF
 }
 
+# 新增入站配置
+addInbound(){
+  get_input
+  # shellcheck disable=SC2006
+  new_inbound=`cat <<EOF
+{
+  "port": $PORT,
+  "protocol": "trojan",
+  "settings": {
+    "clients": [
+      {
+        "password": "$PASSWORD"
+      }
+    ],
+    "fallbacks": [
+      {
+        "alpn": "http/1.1",
+        "dest": 80
+      },
+      {
+        "alpn": "h2",
+        "dest": 81
+      }
+    ]
+  },
+  "streamSettings": {
+    "network": "tcp",
+    "security": "tls",
+    "tlsSettings": {
+      "serverName": "$DOMAIN",
+      "alpn": ["http/1.1", "h2"],
+      "certificates": [
+        {
+          "certificateFile": "$CERT_FILE",
+          "keyFile": "$KEY_FILE"
+        }
+      ]
+    }
+  }
+}
+EOF
+`
+  # 使用jq插入新配置
+  $(jq --argjson newin "$new_inbound" '.inbounds |= [$newin] + .' "$V2RAY_CONFIG_FILE" > temp.json && mv temp.json "$V2RAY_CONFIG_FILE")
+  colorEcho $GREEN " 新增入站配置成功"
+  restart
+}
+
 # 配置V2ray
 config_v2ray(){
   mkdir -p /etc/v2ray
@@ -1049,7 +1097,7 @@ install(){
   # 更新软件源
   $CMD_UPGRADE
   # 安装必要软件
-  install_pkg wget vim unzip tar gcc openssl logrotate net-tools
+  install_pkg jq wget vim unzip tar gcc openssl logrotate net-tools
   if [[ $PMT = "apt" ]]; then
     install_pkg libssl-dev g++
   fi
@@ -1254,9 +1302,9 @@ menu(){
 	colorEcho $GREEN "    3. 更新V2ray          4. 卸载V2ray           "
 	colorEcho $BLUE "--------------------------------------------------"
 	colorEcho $GREEN "    5. 启动V2ray          6. 重启V2ray           "
-  colorEcho $GREEN "    7. 停止V2ray                                 "
+  colorEcho $GREEN "    7. 停止V2ray          8. 新增入站配置         "
 	colorEcho $BLUE "--------------------------------------------------"
-	colorEcho $GREEN "    8. 查看配置           9. 查看日志             "
+	colorEcho $GREEN "    9. 查看配置           10. 查看日志             "
   colorEcho $BLUE "--------------------------------------------------"
   colorEcho $GREEN "    0. 退出                                      "
   colorEcho $BLUE "=================================================="
@@ -1293,13 +1341,16 @@ menu(){
       stop
       ;;
     8)
-      showConfig
+      addInbound
       ;;
     9)
+      showConfig
+      ;;
+    10)
       showLog
       ;;
     *)
-      colorEcho $RED " 请输入正确的数字[0-9]"
+      colorEcho $RED " 请输入正确的数字[0-10]"
       exit 1
       ;;
   esac
@@ -1310,11 +1361,11 @@ check_system
 action=$1
 [[ -z $1 ]] && action=menu
 case $action in
-  menu|update|uninstall|start|restart|stop|showConfig|showLog)
+  menu|update|uninstall|start|restart|stop|addInbound|showConfig|showLog)
     $action
   ;;
   *)
     colorEcho $RED " 参数错误"
-    colorEcho $BLUE " 用法: $(basename $0) [menu|update|uninstall|start|restart|stop|showConfig|showLog]"
+    colorEcho $BLUE " 用法: $(basename $0) [menu|update|uninstall|start|restart|stop|addInbound|showConfig|showLog]"
   ;;
 esac
