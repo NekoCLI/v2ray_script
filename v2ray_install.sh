@@ -7,11 +7,6 @@ YELLOW="\033[93m"   # Warning message
 BLUE="\033[94m"     # Info message
 PLAIN='\033[0m'
 
-# 自定义输出
-colorEcho() {
-    echo -e "${1}${@:2}${PLAIN}"
-}
-
 # 反代的小说网站
 SITES=(
 	https://www.qidian.com
@@ -31,42 +26,49 @@ OS=$(hostnamectl | grep -i system | cut -d: -f2)
 NGINX_CONF_PATH="/etc/nginx/conf.d/"
 XTLS="false"
 
+# 彩色输出
+colorEcho() {
+    echo -e "${1}${@:2}${PLAIN}"
+}
+
 # v4 v6 IP
 check_v4_v6(){
   v6=$(curl -s6m8 api64.ipify.org -k)
   v4=$(curl -s4m8 api64.ipify.org -k)
 }
 
-# 检测IPv4/IPv6的WARP状态（on/plus表示已开启WARP）
-colorEcho $YELLOW "正在检查VPS的IP配置环境, 请稍等..." && sleep 1
-WgcfIPv4Status=$(curl -s4m8 https://www.cloudflare.com/cdn-cgi/trace -k | grep warp | cut -d= -f2)
-WgcfIPv6Status=$(curl -s6m8 https://www.cloudflare.com/cdn-cgi/trace -k | grep warp | cut -d= -f2)
-if [[ $WgcfIPv4Status =~ "on"|"plus" ]] || [[ $WgcfIPv6Status =~ "on"|"plus" ]]; then
-  # 如果检测到WARP已开启，则临时关闭WARP服务
-  wg-quick down wgcf >/dev/null 2>&1
-  systemctl stop warp-go >/dev/null 2>&1
-  # 获取真实IP地址
-  check_v4_v6
-  # 重新启用WARP服务
-  wg-quick up wgcf >/dev/null 2>&1
-  systemctl start warp-go >/dev/null 2>&1
-else
-  # 没有WARP时直接获取IP
-  check_v4_v6
-  if [[ -z $v4 && -n $v6 ]]; then
-      # 纯IPv6环境配置DNS64服务器
-      colorEcho $GREEN "检测到为纯IPv6 VPS, 已自动添加DNS64解析服务器"
-      echo -e "nameserver 2a01:4f8:c2c:123f::1" > /etc/resolv.conf
-      # 使用IPv6地址
-		  IP=$v6
-		  # 设置IPv6状态标记
-		  ipv6Status="on"
-	else
-	    # 使用IPv4地址
-		  IP=$v4
+# 检查环境
+check_env(){
+  # 检测IPv4/IPv6的WARP状态（on/plus表示已开启WARP）
+  colorEcho $YELLOW "正在检查VPS的IP配置环境, 请稍等..." && sleep 1
+  WgcfIPv4Status=$(curl -s4m8 https://www.cloudflare.com/cdn-cgi/trace -k | grep warp | cut -d= -f2)
+  WgcfIPv6Status=$(curl -s6m8 https://www.cloudflare.com/cdn-cgi/trace -k | grep warp | cut -d= -f2)
+  if [[ $WgcfIPv4Status =~ "on"|"plus" ]] || [[ $WgcfIPv6Status =~ "on"|"plus" ]]; then
+    # 如果检测到WARP已开启，则临时关闭WARP服务
+    wg-quick down wgcf >/dev/null 2>&1
+    systemctl stop warp-go >/dev/null 2>&1
+    # 获取真实IP地址
+    check_v4_v6
+    # 重新启用WARP服务
+    wg-quick up wgcf >/dev/null 2>&1
+    systemctl start warp-go >/dev/null 2>&1
+  else
+    # 没有WARP时直接获取IP
+    check_v4_v6
+    if [[ -z $v4 && -n $v6 ]]; then
+        # 纯IPv6环境配置DNS64服务器
+        colorEcho $GREEN "检测到为纯IPv6 VPS, 已自动添加DNS64解析服务器"
+        echo -e "nameserver 2a01:4f8:c2c:123f::1" > /etc/resolv.conf
+        # 使用IPv6地址
+  		  IP=$v6
+  		  # 设置IPv6状态标记
+  		  ipv6Status="on"
+  	else
+  	    # 使用IPv4地址
+  		  IP=$v4
+    fi
   fi
-fi
-
+}
 
 # 检查系统
 check_system(){
@@ -1306,6 +1308,7 @@ menu(){
 }
 
 # 主流程
+check_env
 check_system
 action=$1
 [[ -z $1 ]] && action=menu
