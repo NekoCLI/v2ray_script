@@ -654,7 +654,7 @@ install_bbr(){
 
 # 使BBR模块生效,重启系统
 bbr_reboot(){
-  if [[ "$INSTALL_BBR" == "true" ]]; then
+  if [[ $INSTALL_BBR = "true" ]]; then
     echo
     echo " 为使BBR模块生效，系统将在10秒后重启"
     echo
