@@ -456,9 +456,8 @@ get_input(){
 
   # 输入密码
   echo ""
-  read -p " 请设置Trojan密码(不输则随机生成): " PASSWORD
-  # shellcheck disable=SC2002
-  [[ -z $PASSWORD ]] && PASSWORD=$(cat /dev/urandom | tr -dc 'a-zA-Z0-9' | fold -w 16 | head -n 1)
+  read -p " 请设置Trojan密码(不输则随机生成UUID): " PASSWORD
+  [[ -z $PASSWORD ]] && gen_uuid && PASSWORD=$UUID
   colorEcho $BLUE " Trojan密码：$PASSWORD"
 
   # 流控模式
@@ -539,6 +538,16 @@ get_input(){
   [[ -z $NEED_BBR ]] && NEED_BBR=y
   [[ $NEED_BBR = "y" ]] && NEED_BBR=y
   colorEcho $BLUE " 安装BBR：$NEED_BBR"
+}
+
+# 生成UUID
+gen_uuid(){
+  if command -v uuidgen &> /dev/null; then
+      UUID=$(uuidgen)
+  else
+      # 使用系统内置的UUID生成器
+      UUID=$(cat /proc/sys/kernel/random/uuid)
+  fi
 }
 
 # 安装Nginx
