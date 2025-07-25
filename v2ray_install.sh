@@ -337,9 +337,6 @@ get_version(){
       # 如果获取失败则设置默认版本
       NEW_VER=v5.1.0
   fi
-#  if [[ $XTLS = "true" ]]; then
-#      NEW_VER=v4.32.1
-#  fi
 
   if [[ $? -ne 0 ]] || [[ $NEW_VER == "" ]]; then
     colorEcho $RED " 检查V2ray版本信息失败，请检查网络"
@@ -1009,7 +1006,7 @@ EOF
 # 配置V2ray
 config_v2ray(){
   mkdir -p /etc/v2ray
-  if [[ "$XTLS" = "true" ]]; then
+  if [[ $XTLS = "true" ]]; then
       trojanXTLSConfig
   else
       trojanConfig
@@ -1123,75 +1120,26 @@ EOF
 
 # 配置文件信息
 get_config_file_info(){
-  vless="false"
-  tls="false"
-  ws="false"
-  xtls="false"
-  xtls="false"
-  trojan="false"
-  protocol="VMess"
-  kcp="false"
-
-  uid=$(grep id $V2RAY_CONFIG_FILE | head -n1 | cut -d: -f2 | tr -d \",' ')
-  alterid=$(grep alterId $V2RAY_CONFIG_FILE  | cut -d: -f2 | tr -d \",' ')
+  protocol="Trojan"
   network=$(grep network $V2RAY_CONFIG_FILE  | tail -n1| cut -d: -f2 | tr -d \",' ')
-  [[ -z $network ]] && network="tcp"
   domain=$(grep serverName $V2RAY_CONFIG_FILE | cut -d: -f2 | tr -d \",' ')
-  if [[ $domain = "" ]]; then
-      domain=$(grep Host $V2RAY_CONFIG_FILE | cut -d: -f2 | tr -d \",' ')
-      if [[ $domain != "" ]]; then
-          ws="true"
-          tls="true"
-          wspath=$(grep path $V2RAY_CONFIG_FILE | cut -d: -f2 | tr -d \",' ')
-      fi
-  else
-    tls="true"
-  fi
+  port=$(grep port $V2RAY_CONFIG_FILE | cut -d: -f2 | tr -d \",' ')
+  password=$(grep password $V2RAY_CONFIG_FILE | cut -d: -f2 | tr -d \",' ')
 
-  if [[ $ws = "true" ]]; then
-    port=$(grep -i ssl $NGINX_CONF_PATH${domain}.conf | head -n1 | awk '{print $2}')
-  else
-    port=$(grep port $V2RAY_CONFIG_FILE | cut -d: -f2 | tr -d \",' ')
-  fi
-
-  res=$(grep -i kcp $V2RAY_CONFIG_FILE)
-  if [[ $res != "" ]]; then
-    kcp="true"
-    type=$(grep header -A 3 $V2RAY_CONFIG_FILE | grep 'type' | cut -d: -f2 | tr -d \",' ')
-    seed=$(grep seed $V2RAY_CONFIG_FILE | cut -d: -f2 | tr -d \",' ')
-  fi
-
-  vmess=$(grep vmess $V2RAY_CONFIG_FILE)
-  if [[ $vmess = "" ]]; then
-    trojan=$(grep trojan $V2RAY_CONFIG_FILE)
-    if [[ $trojan = "" ]]; then
-        vmess="true"
-        protocol="VLESS"
-    else
-        trojan="true"
-        password=$(grep password $V2RAY_CONFIG_FILE | cut -d: -f2 | tr -d \",' ')
-        protocol="trojan"
-    fi
-    tls="true"
-    encryption="none"
-    xtls=$(grep xtlsSettings $V2RAY_CONFIG_FILE)
-    if [[ $xtls != "" ]]; then
-        xtls="true"
-        flow=$(grep flow $V2RAY_CONFIG_FILE | cut -d: -f2 | tr -d \",' ')
-    else
-        flow="无"
-    fi
+  if [[ $XTLS = "true" ]]; then
+      encryption="none"
+      flow=$(grep flow $V2RAY_CONFIG_FILE | cut -d: -f2 | tr -d \",' ')
   fi
 }
 
 # 输出Trojan配置信息
 output_trojan(){
-    if [[ $xtls = "true" ]]; then
+    if [[ $XTLS = "true" ]]; then
         echo -e "   ${BLUE}IP/域名(address): ${PLAIN} ${RED}${domain}${PLAIN}"
         echo -e "   ${BLUE}端口(port)：${PLAIN}${RED}${port}${PLAIN}"
         echo -e "   ${BLUE}密码(password)：${PLAIN}${RED}${password}${PLAIN}"
         echo -e "   ${BLUE}流控(flow)：${PLAIN}${RED}${flow}${PLAIN}"
-        echo -e "   ${BLUE}加密(encryption)：${PLAIN} ${RED}none${PLAIN}"
+        echo -e "   ${BLUE}加密(encryption)：${PLAIN} ${RED}${encryption}${PLAIN}"
         echo -e "   ${BLUE}传输协议(network)：${PLAIN} ${RED}${network}${PLAIN}"
         echo -e "   ${BLUE}底层安全传输(tls)：${PLAIN}${RED}XTLS${PLAIN}"
     else
@@ -1218,10 +1166,7 @@ showConfig(){
   get_config_file_info
 
   echo -e "   ${BLUE}协议: ${PLAIN} ${RED}${protocol}${PLAIN}"
-  if [[ $trojan = "true" ]]; then
-      output_trojan
-      return 0
-  fi
+  output_trojan
 }
 
 # 查看日志
