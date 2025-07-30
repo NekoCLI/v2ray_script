@@ -874,7 +874,7 @@ server {
    listen 81;
 
 	 server_name ${DOMAIN};
-	 return 301 https://$host$request_uri;
+	 return 301 https://\$host\$request_uri;
 }
 server {
 	 listen 443 ssl;
@@ -902,6 +902,7 @@ server {
         proxy_set_header Accept-Encoding '';
         sub_filter "${REMOTE_HOST}" "${DOMAIN}";
         sub_filter_once off;
+        proxy_set_header X-Forwarded-Proto \$scheme;
    }
    ${ROBOT_CONFIG}
 }
