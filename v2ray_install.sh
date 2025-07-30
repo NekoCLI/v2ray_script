@@ -855,7 +855,6 @@ server {
 server {
 	 listen 443 ssl;
 	 listen [::]:443 ssl;
-	 http2 on;
 	 server_name ${DOMAIN};
 
    access_log  /var/log/nginx/v2ray-access.log json;
