@@ -870,7 +870,8 @@ EOF
 server {
     listen 80;
     listen [::]:80;
-    listen 81 http2;
+    listen 81;
+    http2 on;
 
     access_log  /var/log/nginx/v2ray-access.log json;
     error_log /var/log/nginx/v2ray-error.log;
