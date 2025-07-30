@@ -791,6 +791,7 @@ get_cert(){
 # 配置Nginx
 config_nginx(){
   mkdir -p /usr/share/nginx/html;
+  mkdir -p /etc/nginx/ssl;
   if [[ "$ALLOW_SPIDER" = "n" ]]; then
     echo 'User-Agent: *' > /usr/share/nginx/html/robots.txt
     echo 'Disallow: /' >> /usr/share/nginx/html/robots.txt
@@ -868,27 +869,46 @@ EOF
   # Trojan
   cat > $NGINX_CONF_PATH${DOMAIN}.conf <<EOF
 server {
-    listen 80;
-    listen [::]:80;
-    listen 81 http2;
+   listen 80;
+   listen [::]:80;
+   listen 81;
 
-    access_log  /var/log/nginx/v2ray-access.log json;
-    error_log /var/log/nginx/v2ray-error.log;
+	 server_name ${DOMAIN};
+	 return 301 https://$host$request_uri;
+}
+server {
+	 listen 443 ssl;
+	 listen [::]:443 ssl;
+	 http2 on;
+	 server_name ${DOMAIN};
 
-    server_name ${DOMAIN};
-    root /usr/share/nginx/html;
-    location / {
+   access_log  /var/log/nginx/v2ray-access.log json;
+   error_log /var/log/nginx/v2ray-error.log;
+
+   ssl_certificate /etc/nginx/ssl/${DOMAIN}.pem;
+   ssl_certificate_key /etc/nginx/ssl/${DOMAIN}.key;
+
+   ssl_protocols TLSv1.2 TLSv1.3;
+   ssl_prefer_server_ciphers on;
+   ssl_ciphers 'ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256';
+   ssl_session_timeout 1d;
+   ssl_session_cache shared:MozSSL:10m;
+
+   root /usr/share/nginx/html;
+   location / {
         proxy_ssl_server_name on;
         proxy_pass ${PROXY_URL};
         proxy_set_header Host ${REMOTE_HOST};
         proxy_set_header Accept-Encoding '';
         sub_filter "${REMOTE_HOST}" "${DOMAIN}";
         sub_filter_once off;
-    }
-    ${ROBOT_CONFIG}
+        proxy_set_header X-Forwarded-Proto $scheme;
+   }
+   ${ROBOT_CONFIG}
 }
 EOF
-
+  cp /etc/v2ray/${DOMAIN}.pem /etc/nginx/ssl/${DOMAIN}.pem
+  cp /etc/v2ray/${DOMAIN}.key /etc/nginx/ssl/${DOMAIN}.key
 }
 
 # 修改安全策略
