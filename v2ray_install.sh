@@ -517,12 +517,21 @@ get_input(){
   REMOTE_HOST=$(echo ${PROXY_URL} | cut -d/ -f3)
   colorEcho $BLUE " 伪装网站：$PROXY_URL"
 
-  # 是否安装BBR
-  echo ""
-  read -p " 是否安装BBR(默认安装)?[y/n]：" NEED_BBR
-  [[ -z $NEED_BBR ]] && NEED_BBR=y
-  [[ $NEED_BBR = "y" ]] && NEED_BBR=y
-  colorEcho $BLUE " 安装BBR：$NEED_BBR"
+  # 是否启用BBR
+  # 检查内核版本是否支持BBR
+  KERNEL_VER=$(uname -r | awk -F. '{printf "%d.%d", $1, $2}')
+  MIN_VER="4.9"
+  # BBR从4.9内核开始被引入
+  if [ $(echo "$KERNEL_VER >= $MIN_VER" | bc -l) -eq 1 ]; then
+      echo ""
+      read -p " 是否启用BBR(默认启用)?[y/n]：" NEED_BBR
+      [[ -z $NEED_BBR ]] && NEED_BBR=y
+      [[ $NEED_BBR = "y" ]] && NEED_BBR=y
+      colorEcho $BLUE " 启用BBR：$NEED_BBR"
+  else
+      colorEcho $RED " 内核版本过低，不支持BBR"
+      NEED_BBR=n
+  fi
 }
 
 # 生成UUID
@@ -600,49 +609,40 @@ EOF
   systemctl enable v2ray.service
 }
 
-# 安装BBR
+# 启用BBR
 install_bbr(){
     if [[ $NEED_BBR != "y" ]]; then
         INSTALL_BBR=false
         return
     fi
-    result=$(lsmod | grep bbr)
-    if [[ $result != "" ]]; then
-      colorEcho $BLUE " BBR模块已安装"
-      INSTALL_BBR=false
-      return
-    fi
+
     res=$(hostnamectl | grep -i openvz)
-    if [[ "$res" != "" ]]; then
+    if [[ $res != "" ]]; then
         colorEcho $BLUE " openvz机器，跳过安装"
         INSTALL_BBR=false
         return
     fi
 
+    # 检查是否已经启用
+    if sysctl net.ipv4.tcp_congestion_control | grep -q "bbr"; then
+        colorEcho $BLUE " BBR模块已启用"
+        INSTALL_BBR=false
+        return
+    fi
+
+    # 启用BBR
     echo "net.core.default_qdisc=fq" >> /etc/sysctl.conf
     echo "net.ipv4.tcp_congestion_control=bbr" >> /etc/sysctl.conf
     sysctl -p
-    result=$(lsmod | grep bbr)
-    if [[ $result != "" ]]; then
-      colorEcho $GREEN " BBR模块已启用"
-      INSTALL_BBR=false
-      return
-    fi
+    # 持久化配置
+    echo "tcp_bbr" >> /etc/modules-load.d/bbr.conf
+    INSTALL_BBR=true
 
-    colorEcho $BLUE " 安装BBR模块..."
-    if [[ $PMT = "yum" ]]; then
-        rpm --import https://www.elrepo.org/RPM-GPG-KEY-elrepo.org
-        rpm -Uvh http://www.elrepo.org/elrepo-release-7.0-4.el7.elrepo.noarch.rpm
-        $CMD_INSTALL --enablerepo=elrepo-kernel kernel-ml
-        $CMD_REMOVE kernel-3.*
-        grub2-set-default 0
-        echo "tcp_bbr" >> /etc/modules-load.d/modules.conf
-        INSTALL_BBR=true
-    else
-        $CMD_INSTALL --install-recommends linux-generic-hwe-16.04
-        grub-set-default 0
-        echo "tcp_bbr" >> /etc/modules-load.d/modules.conf
-        INSTALL_BBR=true
+    # 验证
+    if sysctl net.ipv4.tcp_congestion_control | grep -q "bbr"; then
+        colorEcho $GREEN " BBR模块已启用"
+        INSTALL_BBR=false
+        return
     fi
 }
 
