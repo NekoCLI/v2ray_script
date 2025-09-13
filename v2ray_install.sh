@@ -879,6 +879,7 @@ set_selinux(){
 }
 
 # Trojan + XTLS (新版v2ray移除了XTLS)
+# 可以安装 v4.32.1版本支持
 trojanXTLSConfig(){
     cat > $V2RAY_CONFIG_FILE <<-EOF
 {
