@@ -28,6 +28,7 @@ XTLS="false"
 
 # 彩色输出
 colorEcho() {
+    # shellcheck disable=SC2145
     echo -e "${1}${@:2}${PLAIN}"
 }
 
@@ -877,7 +878,7 @@ set_selinux(){
     fi
 }
 
-# Trojan + XTLS
+# Trojan + XTLS (新版v2ray移除了XTLS)
 trojanXTLSConfig(){
     cat > $V2RAY_CONFIG_FILE <<-EOF
 {
@@ -939,7 +940,8 @@ trojanConfig(){
 {
   "log": {
     "access": "/var/log/v2ray/access.log",
-    "error": "/var/log/v2ray/error.log"
+    "error": "/var/log/v2ray/error.log",
+    "loglevel": "warning"
   },
   "inbounds": [{
     "port": $PORT,
@@ -1181,7 +1183,7 @@ menu(){
 	colorEcho $BLUE "               v2ray一键安装脚本                   "
 	colorEcho $BLUE "        默认支持BBR加速 | 版本：${CUR_VER}          "
 	colorEcho $BLUE "--------------------------------------------------"
-	colorEcho $GREEN "    1. 安装Trojan         2. 安装Trojan+XTLS     "
+	colorEcho $GREEN "    1. 安装Trojan         2. 安装Trojan+TLS      "
 	colorEcho $BLUE "--------------------------------------------------"
 	colorEcho $GREEN "    3. 更新V2ray          4. 卸载V2ray           "
 	colorEcho $BLUE "--------------------------------------------------"
@@ -1206,7 +1208,7 @@ menu(){
       install
       ;;
     2)
-      XTLS="true"
+      #XTLS="true"
       install
       ;;
     3)
