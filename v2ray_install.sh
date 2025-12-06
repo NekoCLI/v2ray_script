@@ -490,7 +490,7 @@ get_input(){
   colorEcho $BLUE " 请选择伪装站类型:"
   echo "   1) 小说站(随机选择)"
   echo "   2) 高清壁纸站(https://wallhaven.cc/)"
-  read -p "  请选择伪装网站类型[默认:高清壁纸站]" answer
+  read -p "  请选择伪装网站类型[默认:高清壁纸站]: " answer
   if [[ -z $answer ]]; then
     PROXY_URL="https://wallhaven.cc/"
   else
