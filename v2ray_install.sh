@@ -871,7 +871,7 @@ server {
 
      sub_filter "${REMOTE_HOST}" "${DOMAIN}";
      sub_filter_once off;
-     sub_filter_types text/html text/css application/javascript;
+     sub_filter_types text/css application/javascript;
   }
 }
 EOF
