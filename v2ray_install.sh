@@ -538,10 +538,10 @@ get_input(){
 # 生成UUID
 gen_uuid(){
   if command -v uuidgen &> /dev/null; then
-      UUID=$(uuidgen)
+      UUID=$(uuidgen | tr -d '-')
   else
       # 使用系统内置的UUID生成器
-      UUID=$(cat /proc/sys/kernel/random/uuid)
+      UUID=$(cat /proc/sys/kernel/random/uuid | tr -d '-')
   fi
 }
 
@@ -776,7 +776,10 @@ get_cert(){
 
 # 配置Nginx
 config_nginx(){
-  mkdir -p /etc/nginx/ssl;
+  # 创建SSL目录
+  if [[ ! -d /etc/nginx/ssl ]]; then
+    mkdir -p /etc/nginx/ssl
+  fi
   # 备份Nginx配置文件
   if [[ ! -f /etc/nginx/nginx.conf.bak ]]; then
       mv /etc/nginx/nginx.conf /etc/nginx/nginx.conf.bak
