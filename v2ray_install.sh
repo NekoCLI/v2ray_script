@@ -859,11 +859,19 @@ server {
 
 	 root /usr/share/nginx/html;
 	 location / {
-      proxy_ssl_server_name on;
-      proxy_pass ${PROXY_URL};
-      proxy_set_header Accept-Encoding '';
-      sub_filter "${REMOTE_HOST}" "${DOMAIN}";
-      sub_filter_once off;
+     proxy_http_version 1.1;
+     proxy_set_header Host ${REMOTE_HOST};
+     proxy_set_header X-Real-IP \$remote_addr;
+     proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+     proxy_set_header X-Forwarded-Proto \$scheme;
+
+     proxy_ssl_server_name on;
+     proxy_pass ${PROXY_URL};
+     proxy_set_header Accept-Encoding '';
+
+     sub_filter "${REMOTE_HOST}" "${DOMAIN}";
+     sub_filter_once off;
+     sub_filter_types text/html text/css application/javascript;
   }
 }
 EOF
