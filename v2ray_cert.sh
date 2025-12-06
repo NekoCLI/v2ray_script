@@ -3,6 +3,7 @@
 if [[ $# -eq 0 ]]; then
     echo "错误：请提供域名作为参数"
     echo "用法：$0 <域名>"
+    echo "example：sh $0 example.com"
     exit 1
 fi
 
@@ -150,6 +151,8 @@ main(){
 		echo "证书申请成功"
 		echo $KEY_FILE
 		echo $CERT_FILE
+		# 将证书复制到 /etc/nginx/ssl 目录下，存在冲突时覆盖
+		cp -f $KEY_FILE $CERT_FILE /etc/nginx/ssl/
 	fi
 }
 
