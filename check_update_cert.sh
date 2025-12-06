@@ -8,12 +8,12 @@
 # 0 3 * * * /root/v2ray_script/check_update_cert.sh >> /var/log/check_update_cert.log 2>&1
 
 # ---------- 配置区域 ----------
-CERT_DIRS=("/etc/nginx/ssl")                          # 证书目录
-BACKUP_DIR="/root/ssl"                                # 备份目录
-ACME_HOME="/root/.acme.sh"                            # acme.sh 安装目录
-RELOAD_CMD="systemctl restart nginx"                  # 更新证书后执行的命令
-EXP_DAYS=30                                           # 剩余天数阈值
-ADMIN_EMAIL="neko.wongrs@gmail.com"                   # 邮件通知收件人
+CERT_DIRS=("/etc/nginx/ssl" "/etc/v2ray/")                          # 证书目录
+BACKUP_DIR="/root/ssl"                                              # 备份目录
+ACME_HOME="/root/.acme.sh"                                          # acme.sh 安装目录
+RELOAD_CMD="systemctl restart nginx && systemctl restart v2ray"     # 更新证书后执行的命令
+EXP_DAYS=30                                                         # 剩余天数阈值
+ADMIN_EMAIL="neko.wongrs@gmail.com"                                 # 邮件通知收件人
 # --------------------------------
 
 # 确保备份目录存在
