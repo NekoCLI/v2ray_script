@@ -7,16 +7,23 @@ YELLOW="\033[93m"   # Warning message
 BLUE="\033[94m"     # Info message
 PLAIN='\033[0m'
 
-# 反代的小说网站
+# 伪装网站
 SITES=(
-	https://www.qidian.com
-	https://www.jjwxc.net
-	https://fanqienovel.com
-	https://www.zongheng.com
-	https://read.douban.com
-	https://www.wattpad.com
-	https://www.royalroad.com
-	https://www.gutenberg.org
+	https://github.com
+	https://www.google.com
+	https://www.cloudflare.com
+	https://www.bing.com
+	https://www.yahoo.com
+	https://www.wikipedia.org
+	https://www.twitter.com
+	https://www.facebook.com
+	https://www.youtube.com
+	https://www.instagram.com
+	https://www.reddit.com
+	https://www.netflix.com
+	https://www.amazon.com
+	https://www.stackoverflow.com
+	https://www.gitlab.com
 )
 
 V2RAY_CONFIG_FILE="/etc/v2ray/config.json"
@@ -485,36 +492,20 @@ get_input(){
     colorEcho $BLUE " 流控模式：$FLOW"
   fi
 
-  # 反代网站
+  # 伪装网站
   echo ""
-  colorEcho $BLUE " 请选择伪装站类型:"
-  echo "   1) 小说站(随机选择)"
-  echo "   2) 高清壁纸站(https://wallhaven.cc/)"
-  read -p "  请选择伪装网站类型[默认:高清壁纸站]: " answer
-  if [[ -z $answer ]]; then
-    PROXY_URL="https://wallhaven.cc/"
-  else
-    case $answer in
-        1)
-            len=${#SITES[@]}
-            ((len--))
-            while true; do
-              index=$(shuf -i0-${len} -n1)
-              PROXY_URL=${SITES[$index]}
-              host=$(echo ${PROXY_URL} | cut -d/ -f3)
-              ip=$(curl -sm8 ipget.net/?ip=${host})
-              res=$(echo -n ${ip} | grep ${host})
-              if [[ "${res}" = "" ]]; then
-                  echo "$ip $host" >> /etc/hosts
-                  break
-              fi
-            done
-            ;;
-        2)
-          PROXY_URL="https://wallhaven.cc/"
-          ;;
-    esac
-  fi
+  len=${#SITES[@]}
+  ((len--))
+  while true; do
+    index=$(shuf -i0-${len} -n1)
+    PROXY_URL=${SITES[$index]}
+    host=$(echo ${PROXY_URL} | cut -d/ -f3)
+    ip=$(ping -c1 ${host} 2>/dev/null | head -n1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+')
+    if [[ -n $ip ]]; then
+        echo "$ip $host" >> /etc/hosts
+        break
+    fi
+  done
   REMOTE_HOST=$(echo ${PROXY_URL} | cut -d/ -f3)
   colorEcho $BLUE " 伪装网站：$PROXY_URL"
 
