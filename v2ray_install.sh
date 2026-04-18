@@ -511,7 +511,8 @@ get_input(){
     index=$(shuf -i0-${len} -n1)
     PROXY_URL=${SITES[$index]}
     host=$(echo ${PROXY_URL} | cut -d/ -f3)
-    ip=$(ping -c1 ${host} 2>/dev/null | head -n1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+')
+    # 使用DNS解析获取IP（国内网站可能禁ping）
+    ip=$(dig +short ${host} | head -n1)
     if [[ -n $ip ]]; then
         echo "$ip $host" >> /etc/hosts
         break
@@ -923,10 +924,6 @@ get_cert() {
   if [[ ! (-f $CERT_FILE && -f $KEY_FILE) ]]; then
       colorEcho $RED " 获取证书失败"
       exit 1
-  else
-      # 使用已有的证书
-      cp ~/v2ray.pem /etc/v2ray/${DOMAIN}.pem
-      cp ~/v2ray.key /etc/v2ray/${DOMAIN}.key
   fi
   colorEcho $GREEN " 证书申请成功"
 
@@ -1207,7 +1204,8 @@ install(){
   # 更新软件源
   $CMD_UPGRADE
   # 安装必要软件
-  install_pkg wget vim unzip tar gcc openssl logrotate net-tools
+  install_pkg wget vim unzip tar gcc openssl logrotate net-tools bind-utils
+  # 安装DNS解析工具（dig命令）
   if [[ $PMT = "apt" ]]; then
     install_pkg libssl-dev g++
   fi
