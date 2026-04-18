@@ -33,6 +33,10 @@ OS=$(hostnamectl | grep -i system | cut -d: -f2)
 NGINX_CONF_PATH="/etc/nginx/conf.d/"
 XTLS="false"
 
+# 证书路径
+KEY_FILE="/etc/v2ray/${DOMAIN}.key"
+CERT_FILE="/etc/v2ray/${DOMAIN}.pem"
+
 # 证书自动更新配置
 LOG_FILE="/var/log/check_update_cert.log"
 CHECK_SCRIPT_PATH="/root/check_update_cert.sh"
@@ -729,6 +733,41 @@ check_cert_expiry() {
   echo $days_left
 }
 
+# 检查所有证书的有效期状态
+check_cert_status() {
+  echo ""
+  colorEcho $BLUE " 证书有效期检查"
+  echo ""
+
+  local found=0
+  for DIR in "${CERT_DIRS[@]}"; do
+    if [[ ! -d "$DIR" ]]; then
+      continue
+    fi
+    for CERT_FILE in "$DIR"/*.pem; do
+      if [[ ! -e "$CERT_FILE" ]]; then
+        continue
+      fi
+      found=1
+      local DOMAIN=$(basename "$CERT_FILE" .pem)
+      local days_left=$(check_cert_expiry "$CERT_FILE")
+
+      if [[ $days_left -le 0 ]]; then
+        colorEcho $RED " $DOMAIN: 已过期"
+      elif [[ $days_left -le $EXP_DAYS ]]; then
+        colorEcho $YELLOW " $DOMAIN: 剩余 $days_left 天（即将过期）"
+      else
+        colorEcho $GREEN " $DOMAIN: 剩余 $days_left 天"
+      fi
+    done
+  done
+
+  if [[ $found -eq 0 ]]; then
+    colorEcho $YELLOW " 未找到证书文件"
+  fi
+  echo ""
+}
+
 # 配置证书自动更新定时任务
 setup_cert_cron() {
   # 确保备份目录存在
@@ -828,16 +867,13 @@ CERT_EOF
 # 自动化申请和安装 SSL/TLS 证书（Let's Encrypt）
 get_cert() {
   mkdir -p /etc/v2ray
-  local KEY_FILE="/etc/v2ray/${DOMAIN}.key"
-  local CERT_FILE="/etc/v2ray/${DOMAIN}.pem"
-  local DAYS_THRESHOLD=30
 
   # 检查证书是否已存在且有效
   if [[ -f "$CERT_FILE" && -f "$KEY_FILE" ]]; then
     local days_left=$(check_cert_expiry "$CERT_FILE")
     colorEcho $BLUE " 证书已存在，剩余有效期：$days_left 天"
 
-    if [[ $days_left -gt $DAYS_THRESHOLD ]]; then
+    if [[ $days_left -gt $EXP_DAYS ]]; then
       colorEcho $GREEN " 证书有效期充足，跳过申请"
       return 0
     else
@@ -1334,6 +1370,8 @@ menu(){
 	colorEcho $BLUE "--------------------------------------------------"
 	colorEcho $GREEN "    8. 查看配置            9. 查看日志             "
   colorEcho $BLUE "--------------------------------------------------"
+  colorEcho $GREEN "    10. 检查证书状态                              "
+  colorEcho $BLUE "--------------------------------------------------"
   colorEcho $GREEN "    0. 退出                                      "
   colorEcho $BLUE "=================================================="
   check_update
@@ -1341,7 +1379,7 @@ menu(){
   v2ray_status_result
   echo
 
-  read -p " 请选择操作[0-9]：" answer
+  read -p " 请选择操作[0-10]：" answer
   case $answer in
     0)
       exit 0
@@ -1374,8 +1412,11 @@ menu(){
     9)
       showLog
       ;;
+    10)
+      check_cert_status
+      ;;
     *)
-      colorEcho $RED " 请输入正确的数字[0-9]"
+      colorEcho $RED " 请输入正确的数字[0-10]"
       exit 1
       ;;
   esac
@@ -1387,11 +1428,11 @@ check_system
 action=$1
 [[ -z $1 ]] && action=menu
 case $action in
-  menu|update|uninstall|start|restart|stop|showConfig|showLog)
+  menu|update|uninstall|start|restart|stop|showConfig|showLog|check_cert_status)
     $action
   ;;
   *)
     colorEcho $RED " 参数错误"
-    colorEcho $BLUE " 用法: $(basename $0) [menu|update|uninstall|start|restart|stop|showConfig|showLog]"
+    colorEcho $BLUE " 用法: $(basename $0) [menu|update|uninstall|start|restart|stop|showConfig|showLog|check_cert_status]"
   ;;
 esac
