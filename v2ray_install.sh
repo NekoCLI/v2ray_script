@@ -9,21 +9,16 @@ PLAIN='\033[0m'
 
 # 伪装网站
 SITES=(
-	https://github.com
-	https://www.google.com
-	https://www.cloudflare.com
-	https://www.bing.com
-	https://www.yahoo.com
-	https://www.wikipedia.org
-	https://www.twitter.com
-	https://www.facebook.com
-	https://www.youtube.com
-	https://www.instagram.com
-	https://www.reddit.com
-	https://www.netflix.com
-	https://www.amazon.com
-	https://www.stackoverflow.com
-	https://www.gitlab.com
+    https://www.baidu.com
+    https://www.taobao.com
+    https://www.jd.com
+    https://www.bilibili.com
+    https://www.zhihu.com
+    https://www.weibo.com
+    https://www.qq.com
+    https://www.163.com
+    https://www.douyin.com
+    https://www.toutiao.com
 )
 
 V2RAY_CONFIG_FILE="/etc/v2ray/config.json"
@@ -78,12 +73,12 @@ check_env(){
         colorEcho $GREEN "检测到为纯IPv6 VPS, 已自动添加DNS64解析服务器"
         echo -e "nameserver 2a01:4f8:c2c:123f::1" > /etc/resolv.conf
         # 使用IPv6地址
-  		  IP=$v6
-  		  # 设置IPv6状态标记
-  		  ipv6Status="on"
-  	else
-  	    # 使用IPv4地址
-  		  IP=$v4
+        IP=$v6
+        # 设置IPv6状态标记
+        ipv6Status="on"
+    else
+        # 使用IPv4地址
+        IP=$v4
     fi
   fi
 }
@@ -1014,30 +1009,30 @@ EOF
   # Trojan
   cat > $NGINX_CONF_PATH${DOMAIN}.conf <<EOF
 server {
-   listen 80;
-   listen [::]:80;
-   listen 81;
+    listen 80;
+    listen [::]:80;
+    listen 81;
 
-	 server_name ${DOMAIN};
-	 access_log  /var/log/nginx/v2ray-access.log json;
-   error_log /var/log/nginx/v2ray-error.log;
+    server_name ${DOMAIN};
+    access_log  /var/log/nginx/v2ray-access.log json;
+    error_log /var/log/nginx/v2ray-error.log;
 
-	 root /usr/share/nginx/html;
-	 location / {
-     proxy_http_version 1.1;
-     proxy_set_header Host ${REMOTE_HOST};
-     proxy_set_header X-Real-IP \$remote_addr;
-     proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-     proxy_set_header X-Forwarded-Proto \$scheme;
+    root /usr/share/nginx/html;
+    location / {
+        proxy_http_version 1.1;
+        proxy_set_header Host ${REMOTE_HOST};
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
 
-     proxy_ssl_server_name on;
-     proxy_pass ${PROXY_URL};
-     proxy_set_header Accept-Encoding '';
+        proxy_ssl_server_name on;
+        proxy_pass ${PROXY_URL};
+        proxy_set_header Accept-Encoding '';
 
-     sub_filter "${REMOTE_HOST}" "${DOMAIN}";
-     sub_filter_once off;
-     sub_filter_types text/css application/javascript;
-  }
+        sub_filter "${REMOTE_HOST}" "${DOMAIN}";
+        sub_filter_once off;
+        sub_filter_types text/css application/javascript;
+    }
 }
 EOF
     #cp /etc/v2ray/${DOMAIN}.pem /etc/nginx/ssl/${DOMAIN}.pem
@@ -1180,19 +1175,19 @@ config_v2ray(){
 
 # 安装软件
 install_pkg(){
-	  for pkg in "$@"; do
-	      if [[ $PMT = "yum" ]]; then
-	          # 精确匹配包名
-	          if ! yum list installed "$pkg" &>/dev/null; then
+    for pkg in "$@"; do
+        if [[ $PMT = "yum" ]]; then
+            # 精确匹配包名
+            if ! yum list installed "$pkg" &>/dev/null; then
                 if ! $CMD_INSTALL "$pkg"; then
                     colorEcho $RED " 安装 $pkg 失败！"
                     exit 1
                 fi
-	          fi
-	      elif [[ $PMT = "apt" ]]; then
-	          # 使用dpkg-query精确查询
+            fi
+        elif [[ $PMT = "apt" ]]; then
+            # 使用dpkg-query精确查询
             if ! dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "ok installed"; then
-            	  if ! $CMD_INSTALL "$pkg"; then
+                if ! $CMD_INSTALL "$pkg"; then
                     colorEcho $RED " 安装 $pkg 失败！"
                     exit 1
                 fi
@@ -1200,8 +1195,8 @@ install_pkg(){
         else
             colorEcho $RED " 不支持的包管理器"
             exit 1
-	      fi
-	  done
+        fi
+    done
 }
 
 # 安装
@@ -1354,25 +1349,25 @@ check_update(){
 
 # 菜单
 menu(){
-	clear
-	get_version
-	colorEcho $BLUE "=================================================="
-	colorEcho $BLUE "               v2ray一键安装脚本                   "
-	colorEcho $BLUE "        默认支持BBR加速 | 版本：${CUR_VER}          "
-	colorEcho $BLUE "--------------------------------------------------"
-	colorEcho $GREEN "    1. 安装Trojan         2. 安装Trojan+TLS      "
-	colorEcho $BLUE "--------------------------------------------------"
-	colorEcho $GREEN "    3. 更新V2ray          4. 卸载V2ray           "
-	colorEcho $BLUE "--------------------------------------------------"
-	colorEcho $GREEN "    5. 启动V2ray          6. 重启V2ray           "
-  colorEcho $GREEN "    7. 停止V2ray                                 "
-	colorEcho $BLUE "--------------------------------------------------"
-	colorEcho $GREEN "    8. 查看配置            9. 查看日志             "
-  colorEcho $BLUE "--------------------------------------------------"
-  colorEcho $GREEN "    10. 检查证书状态                              "
-  colorEcho $BLUE "--------------------------------------------------"
-  colorEcho $GREEN "    0. 退出                                      "
-  colorEcho $BLUE "=================================================="
+    clear
+    get_version
+    colorEcho $BLUE "=================================================="
+    colorEcho $BLUE "               v2ray一键安装脚本                   "
+    colorEcho $BLUE "        默认支持BBR加速 | 版本：${CUR_VER}          "
+    colorEcho $BLUE "--------------------------------------------------"
+    colorEcho $GREEN "    1. 安装Trojan         2. 安装Trojan+TLS      "
+    colorEcho $BLUE "--------------------------------------------------"
+    colorEcho $GREEN "    3. 更新V2ray          4. 卸载V2ray           "
+    colorEcho $BLUE "--------------------------------------------------"
+    colorEcho $GREEN "    5. 启动V2ray          6. 重启V2ray           "
+    colorEcho $GREEN "    7. 停止V2ray                                 "
+    colorEcho $BLUE "--------------------------------------------------"
+    colorEcho $GREEN "    8. 查看配置            9. 查看日志             "
+    colorEcho $BLUE "--------------------------------------------------"
+    colorEcho $GREEN "    10. 检查证书状态                              "
+    colorEcho $BLUE "--------------------------------------------------"
+    colorEcho $GREEN "    0. 退出                                      "
+    colorEcho $BLUE "=================================================="
   check_update
   echo -n " 当前状态："
   v2ray_status_result
