@@ -33,10 +33,6 @@ OS=$(hostnamectl | grep -i system | cut -d: -f2)
 NGINX_CONF_PATH="/etc/nginx/conf.d/"
 XTLS="false"
 
-# 证书路径
-KEY_FILE="/etc/v2ray/${DOMAIN}.key"
-CERT_FILE="/etc/v2ray/${DOMAIN}.pem"
-
 # 证书自动更新配置
 LOG_FILE="/var/log/check_update_cert.log"
 CHECK_SCRIPT_PATH="/root/check_update_cert.sh"
@@ -463,6 +459,9 @@ get_input(){
             exit 1
         else
             colorEcho ${BLUE}  " ${DOMAIN} 解析结果：${resolve}"
+            # 证书路径
+            KEY_FILE="/etc/v2ray/${DOMAIN}.key"
+            CERT_FILE="/etc/v2ray/${DOMAIN}.pem"
         fi
     else
         http_code=$(echo $response | awk '{print $3}')
