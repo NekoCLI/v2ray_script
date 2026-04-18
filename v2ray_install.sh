@@ -33,6 +33,16 @@ OS=$(hostnamectl | grep -i system | cut -d: -f2)
 NGINX_CONF_PATH="/etc/nginx/conf.d/"
 XTLS="false"
 
+# 证书自动更新配置
+LOG_FILE="/var/log/check_update_cert.log"
+CHECK_SCRIPT_PATH="/root/check_update_cert.sh"
+CERT_DIRS=("/etc/nginx/ssl" "/etc/v2ray/")
+BACKUP_DIR="/root/ssl"
+ACME_HOME="/root/.acme.sh"
+RELOAD_CMD="systemctl restart nginx && systemctl restart v2ray"
+EXP_DAYS=30
+ADMIN_EMAIL="neko.wongrs@gmail.com"
+
 # 彩色输出
 colorEcho() {
     # shellcheck disable=SC2145
@@ -300,6 +310,9 @@ uninstall(){
     [[ -f ~/.acme.sh/acme.sh ]] && ~/.acme.sh/acme.sh --uninstall
     # 移除日志切割配置
     [[ -f /etc/logrotate.d/v2ray ]] && rm -f /etc/logrotate.d/v2ray
+    # 移除证书检查定时任务和脚本
+    crontab -l 2>/dev/null | grep -v "check_update_cert.sh" | crontab -
+    [[ -f "$CHECK_SCRIPT_PATH" ]] && rm -f "$CHECK_SCRIPT_PATH"
     colorEcho $GREEN " V2ray卸载成功"
   fi
 }
@@ -464,8 +477,8 @@ get_input(){
 
   # 输入密码
   echo ""
-  read -p " 请设置Trojan密码(不输则随机生成UUID): " PASSWORD
-  [[ -z $PASSWORD ]] && gen_uuid && PASSWORD=$UUID
+  read -p " 请设置Trojan密码(不输则随机生成): " PASSWORD
+  [[ -z $PASSWORD ]] && gen_password
   colorEcho $BLUE " Trojan密码：$PASSWORD"
 
   # 流控模式
@@ -526,14 +539,9 @@ get_input(){
   fi
 }
 
-# 生成UUID
-gen_uuid(){
-  if command -v uuidgen &> /dev/null; then
-      UUID=$(uuidgen | tr -d '-')
-  else
-      # 使用系统内置的UUID生成器
-      UUID=$(cat /proc/sys/kernel/random/uuid | tr -d '-')
-  fi
+# 生成随机密码(16位字母数字)
+gen_password(){
+  PASSWORD=$(cat /dev/urandom | tr -dc 'a-zA-Z0-9' | fold -w 16 | head -n 1)
 }
 
 # 安装Nginx
@@ -703,66 +711,197 @@ set_firewall(){
   fi
 }
 
+# 检查证书有效期（返回剩余天数）
+check_cert_expiry() {
+  local cert_file=$1
+  if [[ ! -f "$cert_file" ]]; then
+    echo 0
+    return
+  fi
+  local expiry_date=$(openssl x509 -enddate -noout -in "$cert_file" 2>/dev/null | cut -d= -f2)
+  if [[ -z "$expiry_date" ]]; then
+    echo 0
+    return
+  fi
+  local expiry_timestamp=$(date -d "$expiry_date" +%s 2>/dev/null)
+  local now_timestamp=$(date +%s)
+  local days_left=$(( (expiry_timestamp - now_timestamp) / 86400 ))
+  echo $days_left
+}
+
+# 配置证书自动更新定时任务
+setup_cert_cron() {
+  # 确保备份目录存在
+  mkdir -p "$BACKUP_DIR"
+
+  # 如果定时检查脚本不存在，则创建
+  if [[ ! -f "$CHECK_SCRIPT_PATH" ]]; then
+    colorEcho $YELLOW " 创建证书检查脚本: $CHECK_SCRIPT_PATH"
+    cat > "$CHECK_SCRIPT_PATH" <<CERT_EOF
+#!/bin/bash
+# 脚本作用：检查多个证书目录下所有 .pem 证书，快到期自动更新，
+# 并将续期失败域名及剩余天数汇总发送单封邮件通知
+
+# 依赖：acme.sh、openssl
+# 定时任务：每 3 天执行一次
+
+# ---------- 配置区域 ----------
+CERT_DIRS=(${CERT_DIRS[*]})
+BACKUP_DIR="$BACKUP_DIR"
+ACME_HOME="$ACME_HOME"
+RELOAD_CMD="$RELOAD_CMD"
+EXP_DAYS=$EXP_DAYS
+ADMIN_EMAIL="$ADMIN_EMAIL"
+# --------------------------------
+
+# 确保备份目录存在
+mkdir -p "\$BACKUP_DIR"
+
+# 用于存储续期失败域名和剩余天数
+FAILED_DOMAINS=()
+
+# 遍历所有证书目录
+for DIR in "\${CERT_DIRS[@]}"; do
+    [ -d "\$DIR" ] || continue
+
+    echo "[\`date '+%Y-%m-%d %H:%M:%S'\`] 开始检查目录：\$DIR"
+
+    # 遍历目录下所有 .pem 文件
+    for CERT_FILE in "\$DIR"/*.pem; do
+        [ -e "\$CERT_FILE" ] || continue
+        DOMAIN=\$(basename "\$CERT_FILE" .pem)
+
+        # 获取剩余天数
+        DAYS_LEFT=\$(openssl x509 -enddate -noout -in "\$CERT_FILE" | cut -d= -f2 | xargs -I{} date -d {} +%s)
+        NOW=\$(date +%s)
+        DAYS_LEFT=\$(( (DAYS_LEFT - NOW) / 86400 ))
+
+        echo "[\`date '+%Y-%m-%d %H:%M:%S'\`] \$DOMAIN 剩余有效天数: \$DAYS_LEFT"
+
+        if [ "\$DAYS_LEFT" -le "\$EXP_DAYS" ]; then
+            echo "[\`date '+%Y-%m-%d %H:%M:%S'\`] \$DOMAIN 证书快到期，开始更新..."
+
+            "\$ACME_HOME/acme.sh" --renew -d "\$DOMAIN" --home "\$ACME_HOME" --ecc --install-cert \
+                --key-file "\$DIR/\$DOMAIN.key" \
+                --fullchain-file "\$DIR/\$DOMAIN.pem" \
+                --reloadcmd "cp -f \$DIR/\$DOMAIN.key \$BACKUP_DIR && cp -f \$DIR/\$DOMAIN.pem \$BACKUP_DIR && \$RELOAD_CMD"
+
+            if [ \$? -ne 0 ]; then
+                echo "[\`date '+%Y-%m-%d %H:%M:%S'\`] \$DOMAIN 续期失败"
+                FAILED_DOMAINS+=("\$DOMAIN (剩余天数: \$DAYS_LEFT)")
+            else
+                echo "[\`date '+%Y-%m-%d %H:%M:%S'\`] \$DOMAIN 证书更新完成"
+            fi
+        else
+            echo "[\`date '+%Y-%m-%d %H:%M:%S'\`] \$DOMAIN 证书仍有效，无需更新"
+        fi
+    done
+done
+
+# 如果有失败的域名，发送汇总邮件
+if [ \${#FAILED_DOMAINS[@]} -gt 0 ]; then
+    MAIL_SUBJECT="SSL 证书续期失败通知"
+    MAIL_BODY="以下域名的 SSL 证书续期失败，请尽快处理：\n\n"
+    for D in "\${FAILED_DOMAINS[@]}"; do
+        MAIL_BODY+="\$D\n"
+    done
+    echo -e "\$MAIL_BODY" | sendmail "\$ADMIN_EMAIL"
+    echo "[\`date '+%Y-%m-%d %H:%M:%S'\`] 已发送续期失败通知邮件给 \$ADMIN_EMAIL"
+fi
+CERT_EOF
+    chmod +x "$CHECK_SCRIPT_PATH"
+    colorEcho $GREEN " 证书检查脚本创建完成"
+  else
+    colorEcho $GREEN " 证书检查脚本已存在: $CHECK_SCRIPT_PATH"
+  fi
+
+  # 检查并添加定时任务
+  if crontab -l 2>/dev/null | grep -q "check_update_cert.sh"; then
+    colorEcho $GREEN " 定时任务已配置"
+    return
+  fi
+
+  (crontab -l 2>/dev/null; echo "0 3 */3 * * $CHECK_SCRIPT_PATH >> $LOG_FILE 2>&1") | crontab -
+  colorEcho $GREEN " 已配置证书检查定时任务（每3天凌晨3点执行）"
+}
+
 # 自动化申请和安装 SSL/TLS 证书（Let's Encrypt）
-get_cert(){
+get_cert() {
   mkdir -p /etc/v2ray
-  # 检查是否已有证书
-  if [[ -z ${CERT_FILE+x} ]]; then
-      systemctl stop nginx
-      res=$(netstat -ntlp| grep -E ':80 |:443 ')
-      if [[  $res != "" ]]; then
-        colorEcho ${RED}  " 其他进程占用了80或443端口，请先关闭再运行脚本"
-        echo " 端口占用信息如下："
-        echo ${res}
-        exit 1
-      fi
+  local KEY_FILE="/etc/v2ray/${DOMAIN}.key"
+  local CERT_FILE="/etc/v2ray/${DOMAIN}.pem"
+  local DAYS_THRESHOLD=30
 
-      # 安装依赖工具
-      $CMD_INSTALL socat openssl
-      if [[ $PMT = "yum" ]]; then
-        $CMD_INSTALL cronie
-        systemctl start crond
-        systemctl enable crond
-      else
-        $CMD_INSTALL cron
-        systemctl start cron
-        systemctl enable cron
-      fi
-      # 安装acme.sh客户端
-      # 设置默认邮箱和证书颁发机构（Let's Encrypt）
-      # 启用自动升级
-      curl -sL https://get.acme.sh | sh -s email=neko.wongrs@gmail.com
-      # shellcheck disable=SC1090
-      source ~/.bashrc
-      ~/.acme.sh/acme.sh  --upgrade  --auto-upgrade
-      ~/.acme.sh/acme.sh --set-default-ca --server letsencrypt
+  # 检查证书是否已存在且有效
+  if [[ -f "$CERT_FILE" && -f "$KEY_FILE" ]]; then
+    local days_left=$(check_cert_expiry "$CERT_FILE")
+    colorEcho $BLUE " 证书已存在，剩余有效期：$days_left 天"
 
-      if [[ $ipv6Status = "on" ]]; then
-        # 申请IPv6证书
-        ~/.acme.sh/acme.sh   --issue -d $DOMAIN --keylength ec-256 --pre-hook "systemctl stop nginx" --post-hook "systemctl restart nginx"  --standalone --listen-v6 --insecure
-      else
-        ~/.acme.sh/acme.sh   --issue -d $DOMAIN --keylength ec-256 --pre-hook "systemctl stop nginx" --post-hook "systemctl restart nginx"  --standalone --insecure
-      fi
+    if [[ $days_left -gt $DAYS_THRESHOLD ]]; then
+      colorEcho $GREEN " 证书有效期充足，跳过申请"
+      return 0
+    else
+      colorEcho $YELLOW " 证书即将过期，开始更新..."
+    fi
+  fi
 
-      if [[ ! -f ~/.acme.sh/${DOMAIN}_ecc/ca.cer ]]; then
-        colorEcho $RED " 证书申请失败"
-        exit 1
-      fi
-      KEY_FILE="/etc/v2ray/${DOMAIN}.key"
-      CERT_FILE="/etc/v2ray/${DOMAIN}.pem"
-      ~/.acme.sh/acme.sh  --install-cert -d $DOMAIN --ecc \
-                  --key-file       $KEY_FILE  \
-                  --fullchain-file $CERT_FILE \
-                  --reloadcmd     "systemctl restart nginx"
-      if [[ ! (-f $CERT_FILE && -f $KEY_FILE) ]]; then
-          colorEcho $RED " 获取证书失败"
-          exit 1
-      fi
+  # 证书不存在或需要更新，开始申请流程
+  systemctl stop nginx
+  res=$(netstat -ntlp| grep -E ':80 |:443 ')
+  if [[  $res != "" ]]; then
+    colorEcho ${RED}  " 其他进程占用了80或443端口，请先关闭再运行脚本"
+    echo " 端口占用信息如下："
+    echo ${res}
+    exit 1
+  fi
+
+  # 安装依赖工具
+  $CMD_INSTALL socat openssl
+  if [[ $PMT = "yum" ]]; then
+    $CMD_INSTALL cronie
+    systemctl start crond
+    systemctl enable crond
+  else
+    $CMD_INSTALL cron
+    systemctl start cron
+    systemctl enable cron
+  fi
+  # 安装acme.sh客户端
+  # 设置默认邮箱和证书颁发机构（Let's Encrypt）
+  # 启用自动升级
+  curl -sL https://get.acme.sh | sh -s email=neko.wongrs@gmail.com
+  # shellcheck disable=SC1090
+  source ~/.bashrc
+  ~/.acme.sh/acme.sh  --upgrade  --auto-upgrade
+  ~/.acme.sh/acme.sh --set-default-ca --server letsencrypt
+
+  if [[ $ipv6Status = "on" ]]; then
+    # 申请IPv6证书
+    ~/.acme.sh/acme.sh   --issue -d $DOMAIN --keylength ec-256 --pre-hook "systemctl stop nginx" --post-hook "systemctl restart nginx"  --standalone --listen-v6 --insecure
+  else
+    ~/.acme.sh/acme.sh   --issue -d $DOMAIN --keylength ec-256 --pre-hook "systemctl stop nginx" --post-hook "systemctl restart nginx"  --standalone --insecure
+  fi
+
+  if [[ ! -f ~/.acme.sh/${DOMAIN}_ecc/ca.cer ]]; then
+    colorEcho $RED " 证书申请失败"
+    exit 1
+  fi
+  ~/.acme.sh/acme.sh  --install-cert -d $DOMAIN --ecc \
+              --key-file       $KEY_FILE  \
+              --fullchain-file $CERT_FILE \
+              --reloadcmd     "systemctl restart nginx"
+  if [[ ! (-f $CERT_FILE && -f $KEY_FILE) ]]; then
+      colorEcho $RED " 获取证书失败"
+      exit 1
   else
       # 使用已有的证书
       cp ~/v2ray.pem /etc/v2ray/${DOMAIN}.pem
       cp ~/v2ray.key /etc/v2ray/${DOMAIN}.key
   fi
+  colorEcho $GREEN " 证书申请成功"
+
+  # 配置证书自动更新定时任务
+  setup_cert_cron
 }
 
 # 配置Nginx
