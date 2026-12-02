@@ -13,7 +13,7 @@ BACKUP_DIR="/root/ssl"                                              # 备份目�
 ACME_HOME="/root/.acme.sh"                                          # acme.sh 安装目录
 RELOAD_CMD="systemctl restart nginx && systemctl restart v2ray"     # 更新证书后执行的命令
 EXP_DAYS=30                                                         # 剩余天数阈值
-ADMIN_EMAIL="${ADMIN_EMAIL:-}"                                 # 邮件通知收件人
+ADMIN_EMAIL="${ADMIN_EMAIL:-}"                                                      # 部署到 cron 前填写你自己的可收信邮箱，留空仅记录日志
 # --------------------------------
 
 # 确保备份目录存在
@@ -60,13 +60,16 @@ for DIR in "${CERT_DIRS[@]}"; do
     done
 done
 
-# 如果有失败的域名，发送汇总邮件
+# 配置了收件人时，汇总发送续期失败通知
 if [ ${#FAILED_DOMAINS[@]} -gt 0 ] && [ -n "$ADMIN_EMAIL" ]; then
     MAIL_SUBJECT="SSL 证书续期失败通知"
     MAIL_BODY="以下域名的 SSL 证书续期失败，请尽快处理：\n\n"
     for D in "${FAILED_DOMAINS[@]}"; do
         MAIL_BODY+="$D\n"
     done
-    echo -e "$MAIL_BODY" | sendmail "$ADMIN_EMAIL"
-    echo "[`date '+%Y-%m-%d %H:%M:%S'`] 已发送续期失败通知邮件给 $ADMIN_EMAIL"
+    if printf 'Subject: %s\n\n%b\n' "$MAIL_SUBJECT" "$MAIL_BODY" | sendmail "$ADMIN_EMAIL"; then
+        echo "[`date '+%Y-%m-%d %H:%M:%S'`] 已将续期失败通知交给邮件服务"
+    else
+        echo "[`date '+%Y-%m-%d %H:%M:%S'`] 续期失败通知邮件发送失败"
+    fi
 fi

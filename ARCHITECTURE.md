@@ -70,7 +70,7 @@ flowchart TB
 
         subgraph NginxSvc["nginx.service"]
             NginxCamo["伪装反代站点\n:80 (http/1.1) / :81 (h2)\n<domain>.conf"]
-            NginxClash["Clash 订阅托管\n:80 clash.example.com\n/clash/ -> /usr/share/nginx/clash/"]
+            NginxClash["Clash 订阅托管\n:80 用户域名或服务器 IP\n/clash/ -> /usr/share/nginx/clash/"]
         end
 
         subgraph SSSvc["shadowsocks-rust.service (/usr/bin/shadowsocks/ssserver)"]
@@ -186,12 +186,12 @@ flowchart LR
 | :--- | :--- | :--- |
 | **1. 环境与系统探测** | `colorEcho`, `check_v4_v6`, `check_env`, `check_system` | 彩色输出；检测 Cloudflare WARP（临时暂停以获取真实公网 IP）；纯 IPv6 环境自动配置 DNS64（`2a01:4f8:c2c:123f::1`）；校验 root 权限、`yum`/`apt` 与 `systemctl` |
 | **2. 基础设施与系统调优** | `install_pkg`, `install_nginx`, `install_yq`, `set_firewall`, `open_port_firewall`, `close_port_firewall`, `set_selinux`, `install_bbr`, `bbr_reboot`, `set_logrotate` | 跨发行版依赖安装；按 `firewalld -> iptables -> ufw` 顺序兼容防火墙操作；SELinux 降级为 `permissive`；内核 ≥4.9（非 OpenVZ）启用 BBR；配置 `/etc/logrotate.d/v2ray`（每日切割、保留 7 天） |
-| **3. Nginx 与证书管理** | `config_need_nginx`, `start_nginx`, `stop_nginx`, `config_nginx`, `check_cert_expiry`, `check_cert_status`, `get_cert`, `setup_cert_cron` | Nginx 启停与 JSON 日志/伪装反代配置；支持复用 `~/v2ray.pem` & `~/v2ray.key` 自有证书，否则通过 `acme.sh` standalone（支持 IPv6 `--listen-v6`）签发 ECC-256 证书，并写入每 3 天自动续期 cron |
+| **3. Nginx 与证书管理** | `config_need_nginx`, `start_nginx`, `stop_nginx`, `config_nginx`, `check_cert_expiry`, `check_cert_status`, `get_cert`, `setup_cert_cron`, `read_cert_alert_email` | Nginx 启停与反代配置。支持复用证书，或通过 `acme.sh` standalone 签发 ECC-256 证书。首次创建检查脚本时提示填写可选的续期失败通知邮箱，并配置每 3 天一次的 cron 任务 |
 | **4. V2Ray 生命周期** | `v2ray_status`, `v2ray_status_result`, `get_version`, `normalizeVersion`, `v2ray_arch_affix`, `get_input`, `gen_password`, `install_v2ray_binary`, `config_v2ray`, `trojanConfig`, `trojanXTLSConfig`, `v2ray_install`, `update`, `v2ray_uninstall`, `v2ray_start`, `v2ray_stop`, `v2ray_restart`, `showConfig`, `showLog` | 兼容 v2ray v4/v5 版本探测；拉取 GitHub `v2fly/v2ray-core` 最新 Release（支持 12 种 CPU 架构）；生成 systemd 单元与 Trojan+TLS 配置（XTLS 函数保留但菜单不再启用）；提供 0–5 状态码诊断 |
 | **5. Shadowsocks 生命周期** | `ss_arch_affix`, `ss_get_data`, `ss_install`, `ss_uninstall`, `ss_status`, `ss_status_result`, `ss_info`, `ss_start`, `ss_stop`, `ss_restart`, `ss_log` | 拉取固定版本 `shadowsocks-rust v1.22.0`（规避 GLIBC 版本过高问题）；支持 6 种加密算法（默认 `aes-256-gcm`）；生成 systemd 单元与 `servers[]` 配置；提供 0–2 状态码诊断 |
 | **6. Hysteria 2 生命周期与分享链接** | `hy2_arch_affix`, `hy2_status`, `hy2_status_result`, `hy2_get_data`, `hy2_install`, `hy2_uninstall`, `hy2_start`, `hy2_stop`, `hy2_restart`, `hy2_parse_config`, `hy2_share_link`, `hy2_info`, `hy2_log` | 拉取官方最新 `apernet/hysteria` 二进制；复用 `/etc/v2ray/<domain>.pem/.key` 证书（或自动签发）；支持 UDP 443 共用、可选 Salamander 混淆与伪装反代；提供标准 `hysteria2://` 终端分享链接输出（不写入 Clash 订阅） |
 | **7. 多端口动态管理** | `v2ray_add_port`, `v2ray_remove_port`, `ss_add_port`, `ss_remove_port` | 校验端口格式、配置冲突与系统 `ss -nutlp` 占用；通过 `jq` 原子写入临时文件并覆盖配置；自动联动防火墙开关、服务重启与 Clash 节点同步增删 |
-| **8. Clash 订阅与版本管理** | `update_clash_config`, `list_clash_versions`, `switch_clash_version`, `cleanup_clash_versions` | 模板初始化；同时扫描 V2Ray 与 SS 配置去重追加节点及策略组（不含 Hysteria 2）；生成带时间戳版本文件并切换软链；配置 Nginx 托管；支持版本列举、交互切换与 3 天策略清理 |
+| **8. Clash 订阅与版本管理** | `update_clash_config`, `configure_clash_nginx`, `list_clash_versions`, `switch_clash_version`, `cleanup_clash_versions` | 从模板初始化，合并 V2Ray 与 Shadowsocks 节点并去重。通过软链切换带时间戳的版本，支持按 3 天策略清理。Nginx 优先使用 V2Ray 配置中的域名托管订阅，否则使用服务器 IP |
 | **9. SOCKS5 生命周期与配置导出** | `socks5_install`, `socks5_download`, `socks5_firewall`, `socks5_wait_listening`, `socks5_control`, `socks5_status`, `socks5_uninstall`, `socks5_export` | 单独下载并验证 V2Fly 内核；安装专用账号、配置和 systemd 单元；管理 TCP 放行、服务状态及配置导出 |
 | **10. 入口与命令分发** | `menu`, `check_update`, 顶层 `case $action` | `socks5-*` 子命令启动时只执行 `check_system`。其余入口执行 `check_env` 与 `check_system`。无参数时进入 0–38 交互菜单 |
 
@@ -307,7 +307,7 @@ sequenceDiagram
 | | `/etc/systemd/system/proxy-socks5.service` | SOCKS5 systemd 服务单元 |
 | **Nginx** | `/etc/nginx/nginx.conf`（备份 `.bak`） | Nginx 全局配置（含 JSON 访问日志） |
 | | `/etc/nginx/conf.d/<domain>.conf` | V2Ray 伪装反代虚拟主机配置 |
-| | `/etc/nginx/conf.d/clash.example.com.conf` | Clash 订阅托管虚拟主机配置 |
+| | `/etc/nginx/conf.d/clash-subscription.conf` | 独立 Clash 订阅站点。共用 V2Ray 域名时，`/clash/` 位于该域名已有的站点配置内 |
 | | `/etc/nginx/ssl/` | Nginx SSL 证书目录 |
 | **证书与运维** | `/root/.acme.sh/` | acme.sh 客户端与证书签发状态 |
 | | `/root/check_update_cert.sh` | 自动生成的证书巡检续期脚本 |
@@ -332,7 +332,7 @@ sequenceDiagram
 在后续二次开发或跨环境迁移时，建议重点关注以下源码现状：
 
 1. **硬编码配置项**：
-   - 通过环境变量 `ADMIN_EMAIL` 设置证书告警和 ACME 邮箱，通过 `CLASH_HOST` 设置订阅托管域名。默认示例域名为 `clash.example.com`。
+   - `acme.sh` 安装时可通过环境变量 `ADMIN_EMAIL` 指定账户邮箱。续期失败告警的 `ADMIN_EMAIL` 由安装者填写，保存在 `/root/check_update_cert.sh`。
 2. **CPU 架构覆盖差异**：
    - `v2ray_arch_affix()` 已覆盖 `aarch64/arm64` 等 12 种架构，但 `ss_arch_affix()` 尚未包含 `aarch64/arm64` 分支，在 ARM64 服务器上安装 Shadowsocks 前需补齐对应 release 包名映射。
 3. **Bash 版本特性**：

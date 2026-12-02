@@ -36,13 +36,10 @@ BACKUP_DIR="/root/ssl"
 ACME_HOME="/root/.acme.sh"
 RELOAD_CMD="(systemctl is-active --quiet nginx && systemctl restart nginx || true) && (systemctl is-active --quiet v2ray && systemctl restart v2ray || true) && (systemctl is-active --quiet hysteria-server && systemctl restart hysteria-server || true)"
 EXP_DAYS=30
-ADMIN_EMAIL="${ADMIN_EMAIL:-}"
 
 # clash配置
 CLASH_CONFIG_PATH="/usr/share/nginx/clash/config.yml"
-CLASH_HOST="${CLASH_HOST:-clash.example.com}"
-CLASH_DOWLOAD_URL="https://${CLASH_HOST}/clash/config.yml"
-CLASH_NFINX_CONFIG="/etc/nginx/conf.d/${CLASH_HOST}.conf"
+CLASH_NGINX_CONFIG="${NGINX_CONF_PATH}clash-subscription.conf"
 
 # shadowsocks配置
 SS_VERSION="v1.22.0"
@@ -805,15 +802,29 @@ check_cert_status() {
   echo ""
 }
 
-# 配置证书自动更新定时任务
+# 提示输入续期告警收件人，留空时仅记录续期结果
+read_cert_alert_email() {
+  local email domain_label='[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?'
+  while IFS= read -r -p " 请输入你自己的可收信邮箱，用于接收证书续期失败通知（留空仅记录日志）：" email; do
+    if [[ -z $email || $email =~ ^[A-Za-z0-9_][A-Za-z0-9_.+%-]*@$domain_label(\.$domain_label)+$ ]]; then
+      printf '%s' "$email"
+      return 0
+    fi
+    colorEcho "$RED" " 邮箱格式无效，请输入你自己的邮箱地址或直接回车" >&2
+  done
+}
+
+# 配置证书自动更新定时任务，首次生成检查脚本时保存告警收件人
 setup_cert_cron() {
   # 确保备份目录存在
   mkdir -p "$BACKUP_DIR"
 
   # 如果定时检查脚本不存在，则创建
   if [[ ! -f "$CHECK_SCRIPT_PATH" ]]; then
+    local admin_email
+    admin_email=$(read_cert_alert_email)
     colorEcho $YELLOW " 创建证书检查脚本: $CHECK_SCRIPT_PATH"
-    cat > "$CHECK_SCRIPT_PATH" <<CERT_EOF
+    cat > "$CHECK_SCRIPT_PATH" <<CERT_EOF || return 1
 #!/bin/bash
 # 脚本作用：检查多个证书目录下所有 .pem 证书，快到期自动更新，
 # 并将续期失败域名及剩余天数汇总发送单封邮件通知
@@ -827,7 +838,7 @@ BACKUP_DIR="$BACKUP_DIR"
 ACME_HOME="$ACME_HOME"
 RELOAD_CMD="$RELOAD_CMD"
 EXP_DAYS=$EXP_DAYS
-ADMIN_EMAIL="$ADMIN_EMAIL"
+ADMIN_EMAIL="$admin_email"
 # --------------------------------
 
 # 确保备份目录存在
@@ -874,18 +885,21 @@ for DIR in "\${CERT_DIRS[@]}"; do
     done
 done
 
-# 如果有失败的域名，发送汇总邮件
+# 配置了收件人时，汇总发送续期失败通知
 if [ \${#FAILED_DOMAINS[@]} -gt 0 ] && [ -n "\$ADMIN_EMAIL" ]; then
     MAIL_SUBJECT="SSL 证书续期失败通知"
     MAIL_BODY="以下域名的 SSL 证书续期失败，请尽快处理：\n\n"
     for D in "\${FAILED_DOMAINS[@]}"; do
         MAIL_BODY+="\$D\n"
     done
-    echo -e "\$MAIL_BODY" | sendmail "\$ADMIN_EMAIL"
-    echo "[\`date '+%Y-%m-%d %H:%M:%S'\`] 已发送续期失败通知邮件给 \$ADMIN_EMAIL"
+    if printf 'Subject: %s\n\n%b\n' "\$MAIL_SUBJECT" "\$MAIL_BODY" | sendmail "\$ADMIN_EMAIL"; then
+        echo "[\`date '+%Y-%m-%d %H:%M:%S'\`] 已将续期失败通知交给邮件服务"
+    else
+        echo "[\`date '+%Y-%m-%d %H:%M:%S'\`] 续期失败通知邮件发送失败"
+    fi
 fi
 CERT_EOF
-    chmod +x "$CHECK_SCRIPT_PATH"
+    chmod +x "$CHECK_SCRIPT_PATH" || return 1
     colorEcho $GREEN " 证书检查脚本创建完成"
   else
     colorEcho $GREEN " 证书检查脚本已存在: $CHECK_SCRIPT_PATH"
@@ -1452,8 +1466,70 @@ showLog(){
   journalctl -xen -u v2ray --no-pager
 }
 
-# 更新Clash配置文件
+# 写入订阅托管位置，复用同域名的 V2Ray 站点并在重载失败时恢复配置
+configure_clash_nginx() (
+  local host=$1 target=$CLASH_NGINX_CONFIG site_config location ipv6_listen= work_dir
+  local managed_comment='# 由代理管理脚本生成的 Clash 订阅站点'
+  command -v nginx >/dev/null && [[ -d $NGINX_CONF_PATH ]] || return 1
+  site_config="${NGINX_CONF_PATH}${host}.conf"
+  location="    location /clash/ { alias ${CLASH_CONFIG_PATH%/*}/; }"
+  if [[ -f $site_config ]] && grep -Fxq "    server_name $host;" "$site_config"; then
+    target=$site_config
+  elif [[ -f $target ]] && ! grep -Fxq "$managed_comment" "$target"; then
+    return 1
+  fi
+
+  work_dir=$(mktemp -d "${NGINX_CONF_PATH}.clash-subscription.XXXXXXXX") || return 1
+  # 退出时清理待写入文件和配置备份
+  trap 'rm -f -- "$work_dir/config" "$work_dir/previous"; rmdir -- "$work_dir"' EXIT
+  if [[ -f $target ]]; then
+    cp -p -- "$target" "$work_dir/previous" || return 1
+    cp -p -- "$target" "$work_dir/config" || return 1
+  fi
+
+  if [[ $target == "$site_config" ]]; then
+    if ! grep -Eq '^[[:space:]]*location[[:space:]]+(\^~[[:space:]]+)?/clash/[[:space:]]*\{' "$target"; then
+      awk -v server="    server_name $host;" -v location="$location" '
+        { print }
+        !inserted && $0 == server { print location; inserted = 1 }
+      ' "$target" > "$work_dir/config" || return 1
+    fi
+  else
+    if [[ $host == \[*\] ]] || { [[ -r /proc/net/if_inet6 ]] && IFS= read -r < /proc/net/if_inet6; }; then
+      ipv6_listen="    listen [::]:80;"
+    fi
+    cat > "$work_dir/config" <<EOF || return 1
+$managed_comment
+server {
+    listen 80;
+$ipv6_listen
+    server_name $host;
+    root ${CLASH_CONFIG_PATH%/*};
+    location / { index index.html; }
+$location
+}
+EOF
+  fi
+
+  if cmp -s -- "$work_dir/config" "$target"; then
+    systemctl is-active --quiet nginx
+    return
+  fi
+  mv -f -- "$work_dir/config" "$target" || return 1
+  if nginx -t && systemctl reload nginx; then
+    return 0
+  fi
+  if [[ -f $work_dir/previous ]]; then
+    mv -f -- "$work_dir/previous" "$target"
+  else
+    rm -f -- "$target"
+  fi
+  return 1
+)
+
+# 更新 Clash 节点并用已配置的域名或服务器 IP 发布订阅地址
 update_clash_config(){
+  local clash_dir=${CLASH_CONFIG_PATH%/*}
   # 若Clash配置文件不存在，则从同目录模板初始化
   if [[ ! -f $CLASH_CONFIG_PATH ]]; then
     local template_file
@@ -1462,13 +1538,13 @@ update_clash_config(){
       colorEcho $RED " Clash配置文件不存在，且找不到模板文件: $template_file，跳过Clash配置更新"
       return
     fi
-    mkdir -p /usr/share/nginx/clash
+    mkdir -p "$clash_dir"
     cp "$template_file" "$CLASH_CONFIG_PATH"
     colorEcho $YELLOW " Clash配置文件不存在，已从模板初始化: $CLASH_CONFIG_PATH"
   fi
 
   # 今天的版本化文件（存在则覆盖）
-  local today_versioned="/usr/share/nginx/clash/config_$(date +%Y%m%d%H%M%S).yml"
+  local today_versioned="$clash_dir/config_$(date +%Y%m%d%H%M%S).yml"
 
   # 如果当前config.yml不是符号链接，先转换为版本化管理
   if [[ ! -L "$CLASH_CONFIG_PATH" ]]; then
@@ -1487,13 +1563,12 @@ update_clash_config(){
     return
   fi
 
-  local added_count=0
+  local added_count=0 domain= clash_host host_ip=${IP:-${v4:-${v6:-}}}
 
   # ---- V2Ray 部分：同步 Trojan inbound ----
   if [[ -f $V2RAY_CONFIG_FILE ]]; then
-    local domain
-    domain=$(jq -r '.inbounds[0].streamSettings | (.tlsSettings // .xtlsSettings).serverName' $V2RAY_CONFIG_FILE 2>/dev/null)
-    if [[ -n $domain && $domain != "null" ]]; then
+    domain=$(jq -r '.inbounds[0].streamSettings | (.tlsSettings // .xtlsSettings).serverName // empty' "$V2RAY_CONFIG_FILE" 2>/dev/null)
+    if [[ -n $domain ]]; then
       # 生成名称前缀(sni第一部分)
       local sni_prefix
       sni_prefix=$(echo "$domain" | cut -d. -f1)
@@ -1585,7 +1660,7 @@ EOF
       cat > /tmp/clash_proxy.yml <<EOF
 - name: "$ss_name"
   type: ss
-  server: $IP
+  server: $host_ip
   port: $ss_port
   cipher: $ss_method
   password: "$ss_password"
@@ -1616,34 +1691,15 @@ EOF
       rm -f "$CLASH_CONFIG_PATH"
     fi
     ln -sf "$today_versioned" "$CLASH_CONFIG_PATH"
-  fi
-
-  # 配置Nginx托管
-  if [[ ! -f $CLASH_NFINX_CONFIG ]]; then
-    mkdir -p /usr/share/nginx/clash
-    cat > "$CLASH_NFINX_CONFIG" <<EOF
-server {
-    listen 80;
-    server_name ${CLASH_HOST};
-
-    root /usr/share/nginx/clash;
-
-    location / {
-        index index.html;
-    }
-
-    location /clash/ {
-        alias /usr/share/nginx/clash/;
-    }
-}
-EOF
-    systemctl reload nginx
-  fi
-
-  if [[ $added_count -gt 0 ]]; then
-    systemctl reload nginx
     colorEcho $GREEN " Clash配置更新完成，共添加 $added_count 个代理"
-    colorEcho $BLUE " Clash订阅地址: $CLASH_DOWLOAD_URL"
+  fi
+
+  if ! clash_host=$(normalize_uri_host "$domain") && ! clash_host=$(normalize_uri_host "$host_ip"); then
+    colorEcho $YELLOW " 未获取到 Clash 订阅域名或服务器 IP，配置文件：$CLASH_CONFIG_PATH"
+  elif configure_clash_nginx "$clash_host"; then
+    colorEcho $BLUE " Clash订阅地址: http://$clash_host/clash/config.yml"
+  else
+    colorEcho $YELLOW " Nginx 托管未就绪，Clash 配置文件：$CLASH_CONFIG_PATH"
   fi
 }
 
@@ -3050,8 +3106,8 @@ socks5_valid_port(){
   [[ $1 =~ ^[1-9][0-9]{0,4}$ ]] && (( $1 <= 65535 ))
 }
 
-# 检查导出地址并为 IPv6 字面地址添加方括号
-socks5_uri_host(){
+# 校验域名或 IP，并为 URL 中的 IPv6 字面地址补上方括号
+normalize_uri_host(){
   local host=$1 label='[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?' hextet='[0-9a-fA-F]{1,4}'
   if [[ $host == \[*\] ]]; then
     host=${host:1:${#host}-2}
@@ -3238,12 +3294,12 @@ socks5_install() (
   fi
 
   default_host=${IP:-}
-  if ! socks5_uri_host "$default_host" >/dev/null; then
+  if ! normalize_uri_host "$default_host" >/dev/null; then
     default_host=$(curl -4fsS --max-time 5 https://api64.ipify.org) ||
       default_host=$(curl -6fsS --max-time 5 https://api64.ipify.org) || default_host=
   fi
   IFS= read -r -p " 导出链接使用的公网 IP 或域名${default_host:+ [$default_host]}：" host || exit 1
-  host=$(socks5_uri_host "${host:-$default_host}") || {
+  host=$(normalize_uri_host "${host:-$default_host}") || {
     colorEcho "$RED" " 请输入有效的公网 IP 或域名，地址中无需带端口" >&2
     exit 1
   }
@@ -3379,7 +3435,7 @@ socks5_export(){
     colorEcho "$RED" " SOCKS5 未安装或缺少导出配置" >&2
     return 1
   fi
-  if ! IFS= read -r host < "$SOCKS5_DIR/export-host" || ! host=$(socks5_uri_host "$host"); then
+  if ! IFS= read -r host < "$SOCKS5_DIR/export-host" || ! host=$(normalize_uri_host "$host"); then
     colorEcho "$RED" " SOCKS5 导出地址无效" >&2
     return 1
   fi

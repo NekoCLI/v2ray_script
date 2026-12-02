@@ -12,9 +12,7 @@ PLAIN='\033[0m'
 
 # clash配置
 CLASH_CONFIG_PATH="/usr/share/nginx/clash/config.yml"
-CLASH_HOST="${CLASH_HOST:-clash.example.com}"
-CLASH_DOWLOAD_URL="https://${CLASH_HOST}/clash/config.yml"
-CLASH_NFINX_CONFIG="/etc/nginx/conf.d/${CLASH_HOST}.conf"
+CLASH_NGINX_CONFIG="/etc/nginx/conf.d/clash-subscription.conf"
 
 # 自定义输出
 colorEcho() {
@@ -581,8 +579,49 @@ remove_port(){
   colorEcho $GREEN " 端口 $remove_port 已移除"
 }
 
-# 更新Clash配置文件
+# 使用本机 IPv4 配置订阅托管，重载失败时恢复先前配置
+configure_clash_nginx() (
+  local host=$1 work_dir
+  local managed_comment='# 由代理管理脚本生成的 Clash 订阅站点'
+  [[ $host =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] && command -v nginx >/dev/null || return 1
+  if [[ -f $CLASH_NGINX_CONFIG ]] && ! grep -Fxq "$managed_comment" "$CLASH_NGINX_CONFIG"; then
+    return 1
+  fi
+  work_dir=$(mktemp -d "${CLASH_NGINX_CONFIG}.XXXXXXXX") || return 1
+  # 退出时清理待写入文件和配置备份
+  trap 'rm -f -- "$work_dir/config" "$work_dir/previous"; rmdir -- "$work_dir"' EXIT
+  cat > "$work_dir/config" <<EOF || return 1
+$managed_comment
+server {
+    listen 80;
+    server_name $host;
+    root ${CLASH_CONFIG_PATH%/*};
+    location / { index index.html; }
+    location /clash/ { alias ${CLASH_CONFIG_PATH%/*}/; }
+}
+EOF
+  if cmp -s -- "$work_dir/config" "$CLASH_NGINX_CONFIG"; then
+    systemctl is-active --quiet nginx
+    return
+  fi
+  if [[ -f $CLASH_NGINX_CONFIG ]]; then
+    cp -p -- "$CLASH_NGINX_CONFIG" "$work_dir/previous" || return 1
+  fi
+  mv -f -- "$work_dir/config" "$CLASH_NGINX_CONFIG" || return 1
+  if nginx -t && systemctl reload nginx; then
+    return 0
+  fi
+  if [[ -f $work_dir/previous ]]; then
+    mv -f -- "$work_dir/previous" "$CLASH_NGINX_CONFIG"
+  else
+    rm -f -- "$CLASH_NGINX_CONFIG"
+  fi
+  return 1
+)
+
+# 更新 Clash 节点并用本机 IPv4 发布订阅地址
 update_clash_config(){
+  local clash_dir=${CLASH_CONFIG_PATH%/*}
   # 若Clash配置文件不存在，则从同目录模板初始化
   if [[ ! -f $CLASH_CONFIG_PATH ]]; then
     local template_file
@@ -591,13 +630,13 @@ update_clash_config(){
       colorEcho $RED " Clash配置文件不存在，且找不到模板文件: $template_file，跳过Clash配置更新"
       return
     fi
-    mkdir -p /usr/share/nginx/clash
+    mkdir -p "$clash_dir"
     cp "$template_file" "$CLASH_CONFIG_PATH"
     colorEcho $YELLOW " Clash配置文件不存在，已从模板初始化: $CLASH_CONFIG_PATH"
   fi
 
   # 今天的版本化文件（存在则覆盖）
-  local today_versioned="/usr/share/nginx/clash/config_$(date +%Y%m%d%H%M%S).yml"
+  local today_versioned="$clash_dir/config_$(date +%Y%m%d%H%M%S).yml"
 
   # 如果当前config.yml不是符号链接，先转换为版本化管理
   if [[ ! -L "$CLASH_CONFIG_PATH" ]]; then
@@ -681,34 +720,13 @@ EOF
       rm -f "$CLASH_CONFIG_PATH"
     fi
     ln -sf "$today_versioned" "$CLASH_CONFIG_PATH"
-  fi
-
-  # 配置Nginx托管
-  if [[ ! -f $CLASH_NFINX_CONFIG ]]; then
-    mkdir -p /usr/share/nginx/clash
-    cat > "$CLASH_NFINX_CONFIG" <<EOF
-server {
-    listen 80;
-    server_name ${CLASH_HOST};
-
-    root /usr/share/nginx/clash;
-
-    location / {
-        index index.html;
-    }
-
-    location /clash/ {
-        alias /usr/share/nginx/clash/;
-    }
-}
-EOF
-    systemctl reload nginx 2>/dev/null
-  fi
-
-  if [[ $added_count -gt 0 ]]; then
-    systemctl reload nginx 2>/dev/null
     colorEcho $GREEN " Clash配置更新完成，共添加 $added_count 个代理"
-    colorEcho $BLUE " Clash订阅地址: $CLASH_DOWLOAD_URL"
+  fi
+
+  if configure_clash_nginx "$IP"; then
+    colorEcho $BLUE " Clash订阅地址: http://$IP/clash/config.yml"
+  else
+    colorEcho $YELLOW " Nginx 托管未就绪，Clash 配置文件：$CLASH_CONFIG_PATH"
   fi
 }
 
