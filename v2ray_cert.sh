@@ -7,10 +7,21 @@ if [[ $# -eq 0 ]]; then
     exit 1
 fi
 
-# 输入域名
-DOMAIN=$1
+# 权限检查（安装依赖需要 root）
+if [[ $EUID -ne 0 ]]; then
+    echo "错误：请以 root 用户运行本脚本"
+    exit 1
+fi
+
+# 输入域名（转小写并校验格式）
+DOMAIN=${1,,}
+if [[ ! $DOMAIN =~ ^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$ ]]; then
+    echo "错误：域名格式不合法（仅支持字母数字、点和连字符），请检查参数"
+    echo "example：sh $0 example.com"
+    exit 1
+fi
 # 设置 Let's Encrypt 账户邮箱（用于证书通知）
-EMAIL="neko.wongrs@gmail.com"
+EMAIL="${ADMIN_EMAIL:-}"
 # 证书安装目录
 SSL_DIR="$HOME/ssl"
 KEY_FILE="$SSL_DIR/$DOMAIN.key"
@@ -95,7 +106,7 @@ main(){
 	if [[ ! -d $SSL_DIR ]]; then
 		echo "创建证书目录: $SSL_DIR"
 		mkdir -p "$SSL_DIR" || {
-			colorEcho $RED " 无法创建目录: $SSL_DIR"
+			echo "错误：无法创建目录: $SSL_DIR"
 			exit 1
 		}
 		# 设置安全权限 (700)
@@ -104,7 +115,7 @@ main(){
 
 	# 使用 curl 下载并安装 acme.sh 证书管理工具
 	# 设置 Let's Encrypt 账户邮箱（用于证书通知）
-	curl -sL https://get.acme.sh | sh -s email=$EMAIL
+	curl -sL https://get.acme.sh | sh -s ${EMAIL:+email="$EMAIL"}
 	# 激活环境变量
 	# shellcheck disable=SC1090
 	source ~/.bashrc
@@ -152,7 +163,8 @@ main(){
 		echo $KEY_FILE
 		echo $CERT_FILE
 		# 将证书复制到 /etc/nginx/ssl 目录下，存在冲突时覆盖
-		cp -f $KEY_FILE $CERT_FILE /etc/nginx/ssl/
+		mkdir -p /etc/nginx/ssl
+    cp -f $KEY_FILE $CERT_FILE /etc/nginx/ssl/
 	fi
 }
 

@@ -1,1 +1,3 @@
 /.idea/
+# 现网 Clash 配置（含明文密码），不入库
+clash.yml

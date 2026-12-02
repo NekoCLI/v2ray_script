@@ -13,7 +13,7 @@ BACKUP_DIR="/root/ssl"                                              # 备份目�
 ACME_HOME="/root/.acme.sh"                                          # acme.sh 安装目录
 RELOAD_CMD="systemctl restart nginx && systemctl restart v2ray"     # 更新证书后执行的命令
 EXP_DAYS=30                                                         # 剩余天数阈值
-ADMIN_EMAIL="neko.wongrs@gmail.com"                                 # 邮件通知收件人
+ADMIN_EMAIL="${ADMIN_EMAIL:-}"                                 # 邮件通知收件人
 # --------------------------------
 
 # 确保备份目录存在
@@ -61,7 +61,7 @@ for DIR in "${CERT_DIRS[@]}"; do
 done
 
 # 如果有失败的域名，发送汇总邮件
-if [ ${#FAILED_DOMAINS[@]} -gt 0 ]; then
+if [ ${#FAILED_DOMAINS[@]} -gt 0 ] && [ -n "$ADMIN_EMAIL" ]; then
     MAIL_SUBJECT="SSL 证书续期失败通知"
     MAIL_BODY="以下域名的 SSL 证书续期失败，请尽快处理：\n\n"
     for D in "${FAILED_DOMAINS[@]}"; do
